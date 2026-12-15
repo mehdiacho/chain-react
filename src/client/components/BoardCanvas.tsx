@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { canPlaceOrb, criticalMass } from "../../shared/engine";
+import { applyWaveToBoard, canPlaceOrb, criticalMass } from "../../shared/engine";
 import {
   COLOR_PALETTE,
   PLAYER_COLORS,
@@ -53,11 +53,23 @@ export function BoardCanvas({
   const shakeRef = useRef<number>(0);
   const lastProcessedMoveIdRef = useRef<number>(0);
   const isAnimatingRef = useRef<boolean>(false);
+  const badgeTimerRef = useRef<number | null>(null);
 
   const stateRef = useRef<RoomState>(state);
   stateRef.current = state;
   const controlIdRef = useRef<string | null>(activeControlPlayerId);
   controlIdRef.current = activeControlPlayerId;
+  const lastMoveRef = useRef<MoveEvent | null>(lastMove);
+  lastMoveRef.current = lastMove;
+  const onAnimatingChangeRef = useRef(onAnimatingChange);
+  onAnimatingChangeRef.current = onAnimatingChange;
+
+  const clearBadgeTimer = () => {
+    if (badgeTimerRef.current !== null) {
+      window.clearTimeout(badgeTimerRef.current);
+      badgeTimerRef.current = null;
+    }
+  };
 
   useEffect(() => {
     if (!isAnimatingRef.current) {
@@ -67,28 +79,46 @@ export function BoardCanvas({
   }, [state.board]);
 
   useEffect(() => {
-    if (!lastMove || lastMove.moveId === lastProcessedMoveIdRef.current) return;
+    // Reset / lobby transition clears any in-flight animation cleanly
+    if (!lastMove) {
+      clearBadgeTimer();
+      waveQueueRef.current = [];
+      activeWaveRef.current = null;
+      isAnimatingRef.current = false;
+      displayBoardRef.current = stateRef.current.board;
+      finalBoardRef.current = stateRef.current.board;
+      setChainBadge(0);
+      onAnimatingChangeRef.current?.(false);
+      return;
+    }
+
+    if (lastMove.moveId === lastProcessedMoveIdRef.current) return;
     lastProcessedMoveIdRef.current = lastMove.moveId;
 
+    clearBadgeTimer();
     const colorIdx = PLAYER_COLORS.indexOf(lastMove.color);
     soundEngine.playPlace(colorIdx >= 0 ? colorIdx : 0);
 
-    finalBoardRef.current = state.board;
+    finalBoardRef.current = stateRef.current.board;
     displayBoardRef.current = lastMove.boardAfterPlace;
 
     if (lastMove.waves.length === 0) {
-      displayBoardRef.current = state.board;
+      waveQueueRef.current = [];
+      activeWaveRef.current = null;
+      isAnimatingRef.current = false;
+      displayBoardRef.current = stateRef.current.board;
       setChainBadge(0);
+      onAnimatingChangeRef.current?.(false);
       if (lastMove.winnerId) soundEngine.playWin();
       return;
     }
 
     isAnimatingRef.current = true;
-    onAnimatingChange?.(true);
+    onAnimatingChangeRef.current?.(true);
     waveQueueRef.current = [...lastMove.waves];
     activeWaveRef.current = null;
     setChainBadge(0);
-  }, [lastMove, state.board, onAnimatingChange]);
+  }, [lastMove]);
 
   useEffect(() => {
     let rafId = 0;
@@ -206,20 +236,30 @@ export function BoardCanvas({
         } else if (activeWaveRef.current) {
           const elapsed = now - activeWaveRef.current.startTime;
           if (elapsed >= WAVE_DURATION_MS) {
-            displayBoardRef.current = activeWaveRef.current.wave.boardAfter;
+            displayBoardRef.current = applyWaveToBoard(
+              displayBoardRef.current,
+              activeWaveRef.current.wave,
+              rows,
+              cols
+            );
             activeWaveRef.current = null;
 
             if (waveQueueRef.current.length === 0) {
               isAnimatingRef.current = false;
               displayBoardRef.current = finalBoardRef.current;
-              onAnimatingChange?.(false);
-              if (lastMove?.eliminatedPlayerIds.length) {
+              onAnimatingChangeRef.current?.(false);
+              const move = lastMoveRef.current;
+              if (move?.eliminatedPlayerIds.length) {
                 soundEngine.playElimination();
               }
-              if (lastMove?.winnerId) {
+              if (move?.winnerId) {
                 soundEngine.playWin();
               }
-              setTimeout(() => setChainBadge(0), 900);
+              clearBadgeTimer();
+              badgeTimerRef.current = window.setTimeout(() => {
+                setChainBadge(0);
+                badgeTimerRef.current = null;
+              }, 900);
             }
           }
         }
@@ -489,8 +529,11 @@ export function BoardCanvas({
     };
 
     rafId = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(rafId);
-  }, [lastMove, onAnimatingChange]);
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearBadgeTimer();
+    };
+  }, []);
 
   const getCellFromPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;

@@ -135,6 +135,7 @@ export interface RoomState {
 export interface CellExplosion {
   row: number;
   col: number;
+  ownerId: string;
   color: PlayerColor;
   targets: Array<{ row: number; col: number }>;
 }
@@ -142,7 +143,6 @@ export interface CellExplosion {
 export interface ExplosionWave {
   waveIndex: number;
   explosions: CellExplosion[];
-  boardAfter: Cell[][];
 }
 
 export interface MoveEvent {

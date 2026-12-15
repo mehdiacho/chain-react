@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { applyMove, canPlaceOrb, createEmptyBoard, criticalMass } from "./engine";
+import {
+  applyMove,
+  applyWaveToBoard,
+  canPlaceOrb,
+  createEmptyBoard,
+  criticalMass,
+} from "./engine";
 import type { RoomState } from "./types";
 
 function makeState(rows = 4, cols = 4): RoomState {
@@ -101,5 +107,18 @@ describe("Chain React engine", () => {
     expect(res.eliminatedPlayerIds).toEqual(["p2"]);
     expect(res.winnerId).toBe("p1");
     expect(res.phase).toBe("finished");
+
+    // Replaying waves client-side via applyWaveToBoard matches server nextBoard exactly
+    let replayed = res.boardAfterPlace;
+    for (const wave of res.waves) {
+      replayed = applyWaveToBoard(replayed, wave, 3, 3);
+    }
+    expect(replayed).toEqual(res.nextBoard);
+  });
+
+  it("rejects non-integer coordinates in canPlaceOrb", () => {
+    const state = makeState();
+    expect(canPlaceOrb(state, "p1", 1.5, 0)).toBe(false);
+    expect(canPlaceOrb(state, "p1", Number.NaN, 0)).toBe(false);
   });
 });

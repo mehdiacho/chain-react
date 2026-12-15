@@ -75,6 +75,11 @@ export default {
       return Response.json(summary);
     }
 
+    // Any unmatched /api/* route must 404 (never fall through to SPA index.html)
+    if (strippedPath.startsWith("/api/")) {
+      return Response.json({ error: "Not found" }, { status: 404 });
+    }
+
     // Serve Vite static assets with /chain-react prefix stripped
     if (env.ASSETS) {
       const assetUrl = new URL(request.url);

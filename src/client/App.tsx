@@ -21,22 +21,38 @@ import { HomeScreen, RoomLobby, type HotSeatSeat } from "./components/Lobby";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
+function safeStorageGet(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeStorageSet(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage errors in restricted/private contexts
+  }
+}
+
 function getOrCreateSessionId(): string {
   const key = "chain-react-session-id";
-  let id = localStorage.getItem(key);
+  let id = safeStorageGet(key);
   if (!id) {
     id = crypto.randomUUID();
-    localStorage.setItem(key, id);
+    safeStorageSet(key, id);
   }
   return id;
 }
 
 function getSavedName(): string {
-  return localStorage.getItem("chain-react-name") ?? "";
+  return safeStorageGet("chain-react-name") ?? "";
 }
 
 function getSavedVolume(key: string, fallback = 50): number {
-  const raw = localStorage.getItem(key);
+  const raw = safeStorageGet(key);
   if (raw === null) return fallback;
   const parsed = Number(raw);
   if (Number.isNaN(parsed)) return fallback;
@@ -85,6 +101,8 @@ export function App() {
   const wsRef = useRef<WebSocket | null>(null);
   const sessionIdRef = useRef<string>(getOrCreateSessionId());
   const localMoveCounterRef = useRef<number>(0);
+  const stateRef = useRef<RoomState | null>(state);
+  stateRef.current = state;
   const hotSeatConfigRef = useRef<{
     seats: HotSeatSeat[];
     gridPreset: GridPresetId;
@@ -97,9 +115,14 @@ export function App() {
     }
   }, []);
 
-  const connectToRoom = useCallback((code: string, name: string) => {
+  const connectToRoom = useCallback((rawCode: string, name: string) => {
+    const code = rawCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (code.length < 3 || code.length > 8) {
+      setError("Room code must be 3–8 letters/numbers.");
+      return;
+    }
     soundEngine.unlock();
-    localStorage.setItem("chain-react-name", name);
+    safeStorageSet("chain-react-name", name);
     setPlayerName(name);
     setError(null);
     setLoading(true);
@@ -108,7 +131,7 @@ export function App() {
     setRoomCodeInUrl(code);
   }, []);
 
-  // Online WebSocket lifecycle
+  // Online WebSocket lifecycle with bounded exponential backoff
   useEffect(() => {
     if (sessionMode !== "online" || !roomCode || !playerName.trim()) {
       return;
@@ -116,6 +139,9 @@ export function App() {
 
     let cancelled = false;
     let reconnectTimer: number | null = null;
+    let openedOnce = false;
+    let attempts = 0;
+    const MAX_RETRIES = 6;
 
     const openSocket = () => {
       if (cancelled) return;
@@ -128,6 +154,8 @@ export function App() {
 
       ws.addEventListener("open", () => {
         if (cancelled) return;
+        openedOnce = true;
+        attempts = 0;
         setConnected(true);
         setLoading(false);
         setError(null);
@@ -167,7 +195,19 @@ export function App() {
       ws.addEventListener("close", () => {
         if (cancelled) return;
         setConnected(false);
-        reconnectTimer = window.setTimeout(openSocket, 1500);
+        attempts += 1;
+        if (!openedOnce && attempts >= 2) {
+          setLoading(false);
+          setError("Could not connect to room. Check the room code and try again.");
+          return;
+        }
+        if (attempts > MAX_RETRIES) {
+          setLoading(false);
+          setError("Connection lost. Refresh or rejoin the room.");
+          return;
+        }
+        const delay = Math.min(1000 * Math.pow(1.6, attempts - 1), 8000);
+        reconnectTimer = window.setTimeout(openSocket, delay);
       });
 
       ws.addEventListener("error", () => {
@@ -222,6 +262,7 @@ export function App() {
       hotSeatConfigRef.current = { seats, gridPreset };
       localMoveCounterRef.current = 0;
       setError(null);
+      setAnimating(false);
       setRoomCode(null);
       setRoomCodeInUrl(null);
       setSessionMode("hotseat");
@@ -232,38 +273,38 @@ export function App() {
   );
 
   const executeLocalMove = useCallback((row: number, col: number) => {
-    setState((prev) => {
-      if (!prev || prev.phase !== "playing") return prev;
-      const current = prev.players[prev.currentTurnIndex];
-      if (!current || !canPlaceOrb(prev, current.id, row, col)) return prev;
+    const prev = stateRef.current;
+    if (!prev || prev.phase !== "playing") return;
+    const current = prev.players[prev.currentTurnIndex];
+    if (!current || !canPlaceOrb(prev, current.id, row, col)) return;
 
-      const result = applyMove(prev, current.id, row, col);
-      localMoveCounterRef.current += 1;
+    const result = applyMove(prev, current.id, row, col);
+    localMoveCounterRef.current += 1;
 
-      const moveEvent: MoveEvent = {
-        moveId: localMoveCounterRef.current,
-        playerId: current.id,
-        color: current.color,
-        row,
-        col,
-        boardAfterPlace: result.boardAfterPlace,
-        waves: result.waves,
-        eliminatedPlayerIds: result.eliminatedPlayerIds,
-        winnerId: result.winnerId,
-      };
+    const moveEvent: MoveEvent = {
+      moveId: localMoveCounterRef.current,
+      playerId: current.id,
+      color: current.color,
+      row,
+      col,
+      boardAfterPlace: result.boardAfterPlace,
+      waves: result.waves,
+      eliminatedPlayerIds: result.eliminatedPlayerIds,
+      winnerId: result.winnerId,
+    };
 
-      setLastMove(moveEvent);
+    const nextState: RoomState = {
+      ...prev,
+      board: result.nextBoard,
+      players: result.players,
+      currentTurnIndex: result.nextTurnIndex,
+      turnNumber: prev.turnNumber + 1,
+      winnerId: result.winnerId,
+      phase: result.phase,
+    };
 
-      return {
-        ...prev,
-        board: result.nextBoard,
-        players: result.players,
-        currentTurnIndex: result.nextTurnIndex,
-        turnNumber: prev.turnNumber + 1,
-        winnerId: result.winnerId,
-        phase: result.phase,
-      };
-    });
+    setState(nextState);
+    setLastMove(moveEvent);
   }, []);
 
   // Trigger CPU bot turn automatically in Hot Seat mode once animation finishes
@@ -324,12 +365,12 @@ export function App() {
   // Keep sound engine synced with saved volumes
   useEffect(() => {
     soundEngine.setSfxVolume(sfxVol / 100);
-    localStorage.setItem("chain-react-sfx-vol", String(sfxVol));
+    safeStorageSet("chain-react-sfx-vol", String(sfxVol));
   }, [sfxVol]);
 
   useEffect(() => {
     soundEngine.setMusicVolume(musicVol / 100);
-    localStorage.setItem("chain-react-music-vol", String(musicVol));
+    safeStorageSet("chain-react-music-vol", String(musicVol));
   }, [musicVol]);
 
   const updateSfxVol = (next: number) => {

@@ -70,6 +70,7 @@ export function canPlaceOrb(
   col: number
 ): boolean {
   if (state.phase !== "playing") return false;
+  if (!Number.isInteger(row) || !Number.isInteger(col)) return false;
   if (row < 0 || row >= state.rows || col < 0 || col >= state.cols) {
     return false;
   }
@@ -79,6 +80,38 @@ export function canPlaceOrb(
   }
   const cell = state.board[row][col];
   return cell.ownerId === null || cell.ownerId === playerId;
+}
+
+/**
+ * Applies a single ExplosionWave to a board copy (used client-side for
+ * compact wave playback without shipping a full board snapshot per wave).
+ */
+export function applyWaveToBoard(
+  board: Cell[][],
+  wave: ExplosionWave,
+  rows: number,
+  cols: number
+): Cell[][] {
+  const next = cloneBoard(board);
+  for (const exp of wave.explosions) {
+    const cell = next[exp.row][exp.col];
+    const mass = criticalMass(exp.row, exp.col, rows, cols);
+    cell.count -= mass;
+    if (cell.count <= 0) {
+      cell.count = 0;
+      cell.ownerId = null;
+      cell.color = null;
+    }
+  }
+  for (const exp of wave.explosions) {
+    for (const target of exp.targets) {
+      const dst = next[target.row][target.col];
+      dst.ownerId = exp.ownerId;
+      dst.color = exp.color;
+      dst.count += 1;
+    }
+  }
+  return next;
 }
 
 export interface ApplyMoveResult {
@@ -151,6 +184,7 @@ export function applyMove(
       waveExplosions.push({
         row: item.row,
         col: item.col,
+        ownerId: cellOwner,
         color: cellColor,
         targets: neighbors,
       });
@@ -175,7 +209,6 @@ export function applyMove(
     waves.push({
       waveIndex,
       explosions: waveExplosions,
-      boardAfter: cloneBoard(board),
     });
 
     waveIndex++;
