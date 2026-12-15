@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "chain-react",
+  "account_id": "a680885de17abaffcbd786709422cfd9",
   "main": "src/worker/index.ts",
   "compatibility_date": "2025-04-01",
   "routes": [
