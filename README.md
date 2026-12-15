@@ -18,4 +18,4 @@ npm run dev
 - `npm test` — Run deterministic game engine unit tests (Vitest)
 - `npm run typecheck` — TypeScript check across shared, worker, and client
 - `npm run build` — Build the client bundle into `dist/client`
-- `npm run deploy` — Build client and deploy Worker + Durable Objects to Cloudflare
+- `npm run deploy` — Build client and deploy Worker + Durable Objects to Cloudflare (if you have multiple Cloudflare accounts, set `CLOUDFLARE_ACCOUNT_ID` in your environment first)
