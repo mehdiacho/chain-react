@@ -1,0 +1,543 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  applyMove,
+  canPlaceOrb,
+  chooseBotMove,
+  createEmptyBoard,
+} from "../shared/engine";
+import {
+  COLOR_PALETTE,
+  GRID_PRESETS,
+  PLAYER_COLORS,
+  type ClientMessage,
+  type GridPresetId,
+  type MoveEvent,
+  type RoomState,
+  type ServerMessage,
+} from "../shared/types";
+import { soundEngine } from "./audio";
+import { BoardCanvas } from "./components/BoardCanvas";
+import { HomeScreen, RoomLobby, type HotSeatSeat } from "./components/Lobby";
+
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
+
+function getOrCreateSessionId(): string {
+  const key = "chain-react-session-id";
+  let id = localStorage.getItem(key);
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem(key, id);
+  }
+  return id;
+}
+
+function getSavedName(): string {
+  return localStorage.getItem("chain-react-name") ?? "";
+}
+
+function getRoomCodeFromUrl(): string {
+  const params = new URLSearchParams(window.location.search);
+  return (params.get("room") ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+function setRoomCodeInUrl(code: string | null): void {
+  const url = new URL(window.location.href);
+  if (code) {
+    url.searchParams.set("room", code);
+  } else {
+    url.searchParams.delete("room");
+  }
+  window.history.replaceState({}, "", url.toString());
+}
+
+export function App() {
+  const [sessionMode, setSessionMode] = useState<"none" | "online" | "hotseat">(
+    () => (getRoomCodeFromUrl() ? "online" : "none")
+  );
+  const [roomCode, setRoomCode] = useState<string | null>(() => {
+    const fromUrl = getRoomCodeFromUrl();
+    return fromUrl || null;
+  });
+  const [playerName, setPlayerName] = useState<string>(() => getSavedName());
+  const [state, setState] = useState<RoomState | null>(null);
+  const [myPlayerId, setMyPlayerId] = useState<string | null>(null);
+  const [lastMove, setLastMove] = useState<MoveEvent | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [connected, setConnected] = useState(false);
+  const [sfxOn, setSfxOn] = useState(true);
+  const [musicOn, setMusicOn] = useState(true);
+  const [animating, setAnimating] = useState(false);
+
+  const wsRef = useRef<WebSocket | null>(null);
+  const sessionIdRef = useRef<string>(getOrCreateSessionId());
+  const localMoveCounterRef = useRef<number>(0);
+  const hotSeatConfigRef = useRef<{
+    seats: HotSeatSeat[];
+    gridPreset: GridPresetId;
+  } | null>(null);
+
+  const sendMessage = useCallback((msg: ClientMessage) => {
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(msg));
+    }
+  }, []);
+
+  const connectToRoom = useCallback((code: string, name: string) => {
+    soundEngine.unlock();
+    localStorage.setItem("chain-react-name", name);
+    setPlayerName(name);
+    setError(null);
+    setLoading(true);
+    setSessionMode("online");
+    setRoomCode(code);
+    setRoomCodeInUrl(code);
+  }, []);
+
+  // Online WebSocket lifecycle
+  useEffect(() => {
+    if (sessionMode !== "online" || !roomCode || !playerName.trim()) {
+      return;
+    }
+
+    let cancelled = false;
+    let reconnectTimer: number | null = null;
+
+    const openSocket = () => {
+      if (cancelled) return;
+      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const wsUrl = `${proto}//${window.location.host}${BASE}/api/rooms/${encodeURIComponent(
+        roomCode
+      )}/ws`;
+      const ws = new WebSocket(wsUrl);
+      wsRef.current = ws;
+
+      ws.addEventListener("open", () => {
+        if (cancelled) return;
+        setConnected(true);
+        setLoading(false);
+        setError(null);
+        ws.send(
+          JSON.stringify({
+            type: "join",
+            sessionId: sessionIdRef.current,
+            name: playerName.trim(),
+          } satisfies ClientMessage)
+        );
+      });
+
+      ws.addEventListener("message", (event) => {
+        if (cancelled || typeof event.data !== "string") return;
+        try {
+          const msg = JSON.parse(event.data) as ServerMessage;
+          if (msg.type === "welcome") {
+            setMyPlayerId(msg.playerId);
+            setState(msg.state);
+            setLastMove(null);
+          } else if (msg.type === "state") {
+            setState(msg.state);
+            if (msg.state.phase === "lobby") {
+              setLastMove(null);
+            }
+          } else if (msg.type === "move_result") {
+            setState(msg.state);
+            setLastMove(msg.move);
+          } else if (msg.type === "error") {
+            setError(msg.message);
+          }
+        } catch {
+          // Ignore malformed payloads
+        }
+      });
+
+      ws.addEventListener("close", () => {
+        if (cancelled) return;
+        setConnected(false);
+        reconnectTimer = window.setTimeout(openSocket, 1500);
+      });
+
+      ws.addEventListener("error", () => {
+        setLoading(false);
+      });
+    };
+
+    openSocket();
+
+    return () => {
+      cancelled = true;
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+      wsRef.current?.close();
+      wsRef.current = null;
+      setConnected(false);
+    };
+  }, [sessionMode, roomCode, playerName]);
+
+  // Hot Seat local engine helpers
+  const buildHotSeatState = useCallback(
+    (seats: HotSeatSeat[], gridPreset: GridPresetId): RoomState => {
+      const preset = GRID_PRESETS[gridPreset];
+      return {
+        code: "LOCAL",
+        phase: "playing",
+        gridPreset,
+        rows: preset.rows,
+        cols: preset.cols,
+        players: seats.map((s, idx) => ({
+          id: `local-${idx}`,
+          name: s.name,
+          color: PLAYER_COLORS[idx],
+          isHost: idx === 0,
+          isBot: s.isBot,
+          connected: true,
+          eliminated: false,
+          turnsTaken: 0,
+          orbCount: 0,
+        })),
+        currentTurnIndex: 0,
+        turnNumber: 1,
+        board: createEmptyBoard(preset.rows, preset.cols),
+        winnerId: null,
+      };
+    },
+    []
+  );
+
+  const handleStartHotSeat = useCallback(
+    (seats: HotSeatSeat[], gridPreset: GridPresetId) => {
+      soundEngine.unlock();
+      hotSeatConfigRef.current = { seats, gridPreset };
+      localMoveCounterRef.current = 0;
+      setError(null);
+      setRoomCode(null);
+      setRoomCodeInUrl(null);
+      setSessionMode("hotseat");
+      setLastMove(null);
+      setState(buildHotSeatState(seats, gridPreset));
+    },
+    [buildHotSeatState]
+  );
+
+  const executeLocalMove = useCallback((row: number, col: number) => {
+    setState((prev) => {
+      if (!prev || prev.phase !== "playing") return prev;
+      const current = prev.players[prev.currentTurnIndex];
+      if (!current || !canPlaceOrb(prev, current.id, row, col)) return prev;
+
+      const result = applyMove(prev, current.id, row, col);
+      localMoveCounterRef.current += 1;
+
+      const moveEvent: MoveEvent = {
+        moveId: localMoveCounterRef.current,
+        playerId: current.id,
+        color: current.color,
+        row,
+        col,
+        boardAfterPlace: result.boardAfterPlace,
+        waves: result.waves,
+        eliminatedPlayerIds: result.eliminatedPlayerIds,
+        winnerId: result.winnerId,
+      };
+
+      setLastMove(moveEvent);
+
+      return {
+        ...prev,
+        board: result.nextBoard,
+        players: result.players,
+        currentTurnIndex: result.nextTurnIndex,
+        turnNumber: prev.turnNumber + 1,
+        winnerId: result.winnerId,
+        phase: result.phase,
+      };
+    });
+  }, []);
+
+  // Trigger CPU bot turn automatically in Hot Seat mode once animation finishes
+  useEffect(() => {
+    if (sessionMode !== "hotseat" || !state || state.phase !== "playing" || animating) {
+      return;
+    }
+    const current = state.players[state.currentTurnIndex];
+    if (!current || !current.isBot || current.eliminated) return;
+
+    const timer = window.setTimeout(() => {
+      const choice = chooseBotMove(state, current.id);
+      if (choice) {
+        executeLocalMove(choice.row, choice.col);
+      }
+    }, 480);
+
+    return () => window.clearTimeout(timer);
+  }, [sessionMode, state, animating, executeLocalMove]);
+
+  const handleCreateRoom = async (name: string) => {
+    soundEngine.unlock();
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`${BASE}/api/rooms`, { method: "POST" });
+      if (!res.ok) throw new Error("Failed to create room");
+      const data = (await res.json()) as { code: string };
+      connectToRoom(data.code, name);
+    } catch (err) {
+      setLoading(false);
+      setError(err instanceof Error ? err.message : "Could not create room");
+    }
+  };
+
+  const handleLeave = () => {
+    wsRef.current?.close();
+    wsRef.current = null;
+    setSessionMode("none");
+    setRoomCode(null);
+    setState(null);
+    setLastMove(null);
+    setMyPlayerId(null);
+    setError(null);
+    setAnimating(false);
+    setRoomCodeInUrl(null);
+  };
+
+  const handleRestartHotSeat = () => {
+    const cfg = hotSeatConfigRef.current;
+    if (!cfg) {
+      handleLeave();
+      return;
+    }
+    handleStartHotSeat(cfg.seats, cfg.gridPreset);
+  };
+
+  const toggleSfx = () => {
+    soundEngine.unlock();
+    const next = !sfxOn;
+    setSfxOn(next);
+    soundEngine.setSfxEnabled(next);
+  };
+
+  const toggleMusic = () => {
+    soundEngine.unlock();
+    const next = !musicOn;
+    setMusicOn(next);
+    soundEngine.setMusicEnabled(next);
+  };
+
+  const activePlayer = state ? state.players[state.currentTurnIndex] : null;
+  const winner =
+    state && state.winnerId
+      ? state.players.find((p) => p.id === state.winnerId) ?? null
+      : null;
+  const me = state ? state.players.find((p) => p.id === myPlayerId) ?? null : null;
+
+  const isPlaying = Boolean(
+    state && (state.phase === "playing" || state.phase === "finished")
+  );
+
+  // Determine which player ID can currently tap the board
+  const activeControlPlayerId =
+    sessionMode === "hotseat"
+      ? activePlayer && !activePlayer.isBot
+        ? activePlayer.id
+        : null
+      : myPlayerId;
+
+  const isMyTurn = Boolean(
+    state &&
+      state.phase === "playing" &&
+      activePlayer &&
+      activePlayer.id === activeControlPlayerId &&
+      !animating
+  );
+
+  const handlePlaceOrb = (row: number, col: number) => {
+    if (sessionMode === "hotseat") {
+      executeLocalMove(row, col);
+    } else {
+      sendMessage({ type: "place_orb", row, col });
+    }
+  };
+
+  return (
+    <div className={`app-shell ${isPlaying ? "in-match" : ""}`}>
+      <header className="topbar">
+        <button className="brand-btn" onClick={handleLeave}>
+          <span className="brand-mark" />
+          <span className="brand-code">CR-01</span>
+          <span className="brand-name">CHAIN REACT</span>
+        </button>
+
+        <div className="topbar-controls">
+          {sessionMode === "online" && state && (
+            <span className={`status-pill ${connected ? "online" : "offline"}`}>
+              <span className="status-led" />
+              {connected ? state.code : "SYNC"}
+            </span>
+          )}
+          {sessionMode === "hotseat" && state && (
+            <span className="status-pill local">
+              <span className="status-led" />
+              HOT SEAT
+            </span>
+          )}
+          <button
+            className={`hw-toggle ${sfxOn ? "on" : ""}`}
+            onClick={toggleSfx}
+            aria-label="Toggle sound effects"
+          >
+            SFX
+          </button>
+          <button
+            className={`hw-toggle ${musicOn ? "on" : ""}`}
+            onClick={toggleMusic}
+            aria-label="Toggle music"
+          >
+            BGM
+          </button>
+        </div>
+      </header>
+
+      <main className={`main-area ${isPlaying ? "main-match" : ""}`}>
+        {!state ? (
+          <HomeScreen
+            initialName={playerName}
+            initialCode={roomCode ?? ""}
+            loading={loading}
+            error={error}
+            onCreateRoom={handleCreateRoom}
+            onJoinRoom={connectToRoom}
+            onStartHotSeat={handleStartHotSeat}
+          />
+        ) : state.phase === "lobby" ? (
+          <RoomLobby
+            state={state}
+            myPlayerId={myPlayerId}
+            error={error}
+            onSetGrid={(gridPreset: GridPresetId) =>
+              sendMessage({ type: "set_grid", gridPreset })
+            }
+            onAddBot={() => sendMessage({ type: "add_bot" })}
+            onRemoveBot={(playerId: string) =>
+              sendMessage({ type: "remove_bot", playerId })
+            }
+            onStartGame={() => sendMessage({ type: "start_game" })}
+            onLeave={handleLeave}
+          />
+        ) : (
+          <div className="match-layout">
+            {/* Active turn telemetry bar */}
+            <div className="telemetry-bar">
+              <div className="turn-readout">
+                {state.phase === "finished" && winner ? (
+                  <>
+                    <span
+                      className="enamel-pip lg"
+                      style={{
+                        background: COLOR_PALETTE[winner.color].primary,
+                      }}
+                    />
+                    <div className="turn-text">
+                      <span className="turn-kicker">VICTORY</span>
+                      <strong>{winner.name} wins</strong>
+                    </div>
+                  </>
+                ) : activePlayer ? (
+                  <>
+                    <span
+                      className="enamel-pip lg"
+                      style={{
+                        background: COLOR_PALETTE[activePlayer.color].primary,
+                      }}
+                    />
+                    <div className="turn-text">
+                      <span className="turn-kicker">
+                        TURN {String(state.turnNumber).padStart(2, "0")}
+                      </span>
+                      <strong>
+                        {sessionMode === "hotseat"
+                          ? activePlayer.isBot
+                            ? `${activePlayer.name} thinking...`
+                            : `${activePlayer.name}'s turn`
+                          : isMyTurn
+                          ? "Your turn"
+                          : `${activePlayer.name}'s turn`}
+                      </strong>
+                    </div>
+                  </>
+                ) : null}
+              </div>
+
+              <div className="telemetry-actions">
+                {sessionMode === "hotseat" ? (
+                  <button
+                    className="key-btn key-xs"
+                    onClick={handleRestartHotSeat}
+                  >
+                    {state.phase === "finished" ? "REMATCH" : "RESET"}
+                  </button>
+                ) : me?.isHost ? (
+                  <button
+                    className="key-btn key-xs"
+                    onClick={() => sendMessage({ type: "restart_game" })}
+                  >
+                    {state.phase === "finished" ? "REMATCH" : "LOBBY"}
+                  </button>
+                ) : null}
+                <button
+                  className="key-btn key-xs key-ghost"
+                  onClick={handleLeave}
+                >
+                  EXIT
+                </button>
+              </div>
+            </div>
+
+            {/* Compact horizontal scoreboard */}
+            <div className="meter-strip">
+              {state.players.map((p, idx) => {
+                const pal = COLOR_PALETTE[p.color];
+                const isTurn =
+                  state.phase === "playing" && idx === state.currentTurnIndex;
+                return (
+                  <div
+                    key={p.id}
+                    className={`meter-cell ${isTurn ? "active" : ""} ${
+                      p.eliminated ? "out" : ""
+                    }`}
+                    style={
+                      isTurn
+                        ? {
+                            borderColor: pal.primary,
+                            boxShadow: `inset 0 -3px 0 ${pal.primary}`,
+                          }
+                        : undefined
+                    }
+                  >
+                    <span
+                      className="enamel-pip sm"
+                      style={{ background: pal.primary }}
+                    />
+                    <span className="meter-name">{p.name}</span>
+                    <span className="meter-val">
+                      {p.eliminated ? "OUT" : String(p.orbCount).padStart(2, "0")}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Main pegboard canvas */}
+            <BoardCanvas
+              state={state}
+              activeControlPlayerId={activeControlPlayerId}
+              lastMove={lastMove}
+              onPlaceOrb={handlePlaceOrb}
+              onAnimatingChange={setAnimating}
+            />
+
+            {error && <div className="error-strip">{error}</div>}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
