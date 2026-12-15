@@ -1,3 +1,4 @@
+import { renderGamesHubHtml } from "./hub";
 import { GameRoom, type Env } from "./room";
 
 export { GameRoom };
@@ -25,8 +26,15 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
-    // Redirect root or bare /chain-react to /chain-react/
-    if (url.pathname === "/" || url.pathname === BASE_PREFIX) {
+    // Serve the Games Hub landing page at /
+    if (url.pathname === "/") {
+      return new Response(renderGamesHubHtml(), {
+        headers: { "content-type": "text/html; charset=utf-8" },
+      });
+    }
+
+    // Redirect bare /chain-react to /chain-react/
+    if (url.pathname === BASE_PREFIX) {
       const target = new URL(`${BASE_PREFIX}/${url.search}`, url.origin);
       return Response.redirect(target.toString(), 302);
     }
