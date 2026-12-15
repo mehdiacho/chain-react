@@ -7,28 +7,21 @@ export function renderGamesHubHtml(): string {
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#EAE7DF" />
-    <title>GAMES · mehdiacho.dev</title>
+    <meta name="theme-color" content="#0B0C0F" />
+    <title>games.mehdiacho.dev</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@500;600;700&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
       rel="stylesheet"
     />
     <style>
       :root {
-        --chassis: #eae7df;
-        --panel: #f5f2eb;
-        --recess: #dedad0;
-        --ink: #191918;
-        --muted: #646158;
-        --line: #cbc6b9;
-        --signal: #e63e11;
-        --cobalt: #1557d6;
-        --pine: #0e8558;
-        --ochre: #d69000;
-        --font-display: "Space Grotesk", system-ui, -apple-system, sans-serif;
-        --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+        --bg: #0b0c0f;
+        --bg-elev: #14161b;
+        --text: #f3f4f6;
+        --muted: #8b909c;
+        --hairline: rgba(255, 255, 255, 0.1);
       }
 
       * {
@@ -39,343 +32,424 @@ export function renderGamesHubHtml(): string {
       body {
         margin: 0;
         min-height: 100%;
-        background: var(--chassis);
-        background-image: radial-gradient(
-          rgba(25, 25, 24, 0.045) 1px,
-          transparent 0
-        );
-        background-size: 16px 16px;
-        color: var(--ink);
-        font-family: var(--font-display);
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Inter", system-ui, -apple-system, sans-serif;
+        -webkit-font-smoothing: antialiased;
       }
 
-      .page {
-        max-width: 860px;
+      .shell {
+        max-width: 980px;
         margin: 0 auto;
-        padding: 20px 16px 48px;
+        padding: 28px 18px 64px;
       }
 
-      .topbar {
+      /* Neutral editorial gallery header */
+      .site-head {
         display: flex;
-        align-items: center;
+        align-items: baseline;
         justify-content: space-between;
-        padding: 12px 16px;
-        background: var(--panel);
-        border: 1.5px solid var(--ink);
-        border-radius: 10px;
-        box-shadow: 0 3px 0 rgba(25, 25, 24, 0.14);
-        margin-bottom: 24px;
+        gap: 16px;
+        padding-bottom: 20px;
+        border-bottom: 1px solid var(--hairline);
       }
 
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-
-      .badge-dark {
-        font-family: var(--font-mono);
-        font-size: 0.72rem;
+      .site-wordmark {
+        font-family: "Fraunces", Georgia, serif;
+        font-size: 1.35rem;
         font-weight: 700;
-        padding: 3px 7px;
-        background: var(--ink);
-        color: var(--panel);
-        border-radius: 3px;
-        letter-spacing: 0.08em;
+        letter-spacing: -0.02em;
       }
 
-      .brand-title {
-        font-weight: 700;
-        font-size: 0.95rem;
-        letter-spacing: 0.06em;
-      }
-
-      .status {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-family: var(--font-mono);
-        font-size: 0.7rem;
-        font-weight: 700;
-        letter-spacing: 0.06em;
+      .site-wordmark span {
         color: var(--muted);
+        font-weight: 600;
       }
 
-      .led {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: var(--pine);
-      }
-
-      .hero {
-        padding: 8px 2px 24px;
-      }
-
-      .hero-kicker {
-        font-family: var(--font-mono);
+      .site-meta {
+        font-family: "IBM Plex Mono", monospace;
         font-size: 0.72rem;
-        font-weight: 700;
-        letter-spacing: 0.1em;
-        color: var(--signal);
-        margin-bottom: 8px;
+        color: var(--muted);
+        letter-spacing: 0.04em;
       }
 
-      .hero h1 {
+      .intro {
+        padding: 36px 0 28px;
+        max-width: 600px;
+      }
+
+      .intro h1 {
         margin: 0;
-        font-size: clamp(2.1rem, 7vw, 3.2rem);
-        line-height: 1;
+        font-family: "Fraunces", Georgia, serif;
+        font-size: clamp(2rem, 6vw, 3.1rem);
+        font-weight: 600;
+        line-height: 1.08;
         letter-spacing: -0.025em;
       }
 
-      .hero p {
-        margin: 12px 0 0;
-        max-width: 560px;
-        font-size: 0.98rem;
-        line-height: 1.5;
+      .intro p {
+        margin: 14px 0 0;
         color: var(--muted);
+        font-size: 1rem;
+        line-height: 1.6;
       }
 
-      .section-label {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        font-family: var(--font-mono);
+      .shelf-label {
+        font-family: "IBM Plex Mono", monospace;
         font-size: 0.72rem;
-        font-weight: 700;
         letter-spacing: 0.1em;
         color: var(--muted);
-        margin: 8px 0 12px;
-        padding-bottom: 6px;
-        border-bottom: 1px solid var(--line);
+        text-transform: uppercase;
+        margin: 12px 0 16px;
       }
 
-      .deck-grid {
+      .gallery {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-        gap: 14px;
+        grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+        gap: 20px;
       }
 
-      .unit-card {
+      /* --------------------------------------------------------
+         CARD 1: CHAIN REACT — Braun / Teenage Engineering World
+         -------------------------------------------------------- */
+      .card-chain-react {
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        gap: 16px;
-        padding: 18px;
-        background: var(--panel);
-        border: 1.5px solid var(--ink);
-        border-radius: 10px;
-        box-shadow: 0 4px 0 var(--ink);
+        gap: 18px;
+        padding: 20px;
+        border-radius: 14px;
+        background: #eae7df;
+        background-image: radial-gradient(rgba(25, 25, 24, 0.06) 1px, transparent 0);
+        background-size: 14px 14px;
+        color: #191918;
+        border: 2px solid #191918;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
         text-decoration: none;
-        color: inherit;
-        transition: transform 0.08s ease, box-shadow 0.08s ease;
+        font-family: "Space Grotesk", system-ui, sans-serif;
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
       }
 
-      a.unit-card:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 0 var(--ink);
+      .card-chain-react:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 18px 38px rgba(0, 0, 0, 0.55);
       }
 
-      a.unit-card:active {
-        transform: translateY(2px);
-        box-shadow: 0 2px 0 var(--ink);
-      }
-
-      .unit-card.bay {
-        background: var(--recess);
-        border-style: dashed;
-        border-color: var(--line);
-        box-shadow: none;
-        opacity: 0.85;
-      }
-
-      .unit-top {
+      .cr-top {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        font-family: var(--font-mono);
+        font-family: "IBM Plex Mono", monospace;
         font-size: 0.7rem;
         font-weight: 700;
         letter-spacing: 0.08em;
       }
 
-      .unit-id {
-        color: var(--signal);
-      }
-
-      .unit-pill {
+      .cr-serial {
+        background: #191918;
+        color: #f5f2eb;
         padding: 2px 7px;
         border-radius: 3px;
-        background: var(--pine);
-        color: #fff;
-        font-size: 0.64rem;
       }
 
-      .unit-pill.queue {
-        background: transparent;
-        border: 1px solid var(--line);
-        color: var(--muted);
+      .cr-live {
+        color: #0e8558;
       }
 
-      .unit-title {
-        margin: 10px 0 6px;
-        font-size: 1.45rem;
-        line-height: 1.1;
-        letter-spacing: -0.01em;
+      /* Miniature ceramic pegboard preview inside the Chain React card */
+      .cr-preview {
+        background: #f5f2eb;
+        border: 1.5px solid #191918;
+        border-radius: 8px;
+        padding: 12px;
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 8px;
       }
 
-      .unit-desc {
-        margin: 0;
-        font-size: 0.88rem;
-        line-height: 1.45;
-        color: var(--muted);
-      }
-
-      .pips {
+      .cr-socket {
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: #e3dfd4;
         display: flex;
-        gap: 7px;
-        margin-top: 12px;
+        align-items: center;
+        justify-content: center;
+        box-shadow: inset 1px 1px 2px rgba(25, 25, 24, 0.12);
       }
 
-      .pip {
-        width: 13px;
-        height: 13px;
+      .cr-marble {
+        width: 62%;
+        height: 62%;
         border-radius: 50%;
         border: 1px solid rgba(25, 25, 24, 0.3);
-        box-shadow: inset -2px -2px 3px rgba(0, 0, 0, 0.25),
-          inset 2px 2px 3px rgba(255, 255, 255, 0.45);
+        box-shadow: 1px 2px 3px rgba(25, 25, 24, 0.25),
+          inset -2px -2px 3px rgba(0, 0, 0, 0.22),
+          inset 2px 2px 3px rgba(255, 255, 255, 0.5);
       }
 
-      .unit-foot {
+      .cr-title {
+        margin: 0;
+        font-size: 1.55rem;
+        letter-spacing: -0.02em;
+        line-height: 1.05;
+      }
+
+      .cr-desc {
+        margin: 6px 0 0;
+        font-size: 0.88rem;
+        line-height: 1.45;
+        color: #5b584f;
+      }
+
+      .cr-foot {
         display: flex;
         align-items: center;
         justify-content: space-between;
         padding-top: 12px;
-        border-top: 1px solid var(--line);
-        font-family: var(--font-mono);
+        border-top: 1px solid #cbc6b9;
+        font-family: "IBM Plex Mono", monospace;
         font-size: 0.72rem;
         font-weight: 700;
-        letter-spacing: 0.06em;
       }
 
-      .play-cta {
-        color: var(--signal);
+      .cr-cta {
+        background: #e63e11;
+        color: #fff;
+        padding: 5px 10px;
+        border-radius: 5px;
+        border: 1.5px solid #191918;
+        box-shadow: 0 2px 0 #191918;
       }
 
-      .footer {
-        margin-top: 32px;
-        padding-top: 14px;
-        border-top: 1px solid var(--line);
+      /* --------------------------------------------------------
+         CARD 2: PARTY GAME — Bold Risograph Zine Preview (Queued)
+         -------------------------------------------------------- */
+      .card-party {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 18px;
+        padding: 20px;
+        border-radius: 14px;
+        background: #1b1826;
+        border: 1px dashed rgba(255, 196, 61, 0.32);
+        color: #f6f1e9;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .party-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.7rem;
+        color: #ffc43d;
+        letter-spacing: 0.08em;
+      }
+
+      .party-stage {
+        height: 92px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, rgba(255, 196, 61, 0.14), rgba(236, 72, 153, 0.14));
+        border: 1px solid rgba(255, 196, 61, 0.22);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        font-family: "Fraunces", Georgia, serif;
+        font-size: 1.05rem;
+        color: rgba(255, 241, 214, 0.8);
+      }
+
+      .card-title-alt {
+        margin: 0;
+        font-size: 1.35rem;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+
+      .card-desc-alt {
+        margin: 6px 0 0;
+        font-size: 0.86rem;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+
+      .card-foot-alt {
+        display: flex;
+        justify-content: space-between;
+        padding-top: 12px;
+        border-top: 1px solid var(--hairline);
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.7rem;
+        color: var(--muted);
+      }
+
+      /* --------------------------------------------------------
+         CARD 3: 2D CO-OP — Phosphor Tactical Radar Preview (Queued)
+         -------------------------------------------------------- */
+      .card-coop {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 18px;
+        padding: 20px;
+        border-radius: 14px;
+        background: #0d1714;
+        border: 1px dashed rgba(52, 211, 153, 0.3);
+        color: #e6f4ee;
+      }
+
+      .coop-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.7rem;
+        color: #34d399;
+        letter-spacing: 0.08em;
+      }
+
+      .coop-radar {
+        height: 92px;
+        border-radius: 10px;
+        background:
+          linear-gradient(rgba(52, 211, 153, 0.08) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(52, 211, 153, 0.08) 1px, transparent 1px),
+          #08110e;
+        background-size: 18px 18px;
+        border: 1px solid rgba(52, 211, 153, 0.22);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.75rem;
+        color: rgba(52, 211, 153, 0.8);
+        letter-spacing: 0.1em;
+      }
+
+      .site-foot {
+        margin-top: 44px;
+        padding-top: 16px;
+        border-top: 1px solid var(--hairline);
         display: flex;
         flex-wrap: wrap;
         justify-content: space-between;
-        gap: 8px;
-        font-family: var(--font-mono);
+        gap: 10px;
+        font-family: "IBM Plex Mono", monospace;
         font-size: 0.72rem;
         color: var(--muted);
       }
 
-      .footer a {
-        color: var(--ink);
+      .site-foot a {
+        color: var(--text);
         text-decoration: none;
-        border-bottom: 1px solid var(--line);
+        border-bottom: 1px solid var(--hairline);
       }
     </style>
   </head>
   <body>
-    <div class="page">
-      <header class="topbar">
-        <div class="brand">
-          <span class="badge-dark">ARCADE</span>
-          <span class="brand-title">GAMES.MEHDIACHO.DEV</span>
-        </div>
-        <div class="status">
-          <span class="led"></span>
-          <span>01 LIVE</span>
-        </div>
+    <div class="shell">
+      <header class="site-head">
+        <div class="site-wordmark">games<span>.mehdiacho.dev</span></div>
+        <div class="site-meta">MULTIPLAYER SANDBOX</div>
       </header>
 
-      <section class="hero">
-        <div class="hero-kicker">MULTIPLAYER LAB · PROGRESSIVE SERIES</div>
-        <h1>BROWSER GAMES DECK</h1>
+      <section class="intro">
+        <h1>Small multiplayer games, each with its own world.</h1>
         <p>
-          Small, playable multiplayer games built progressively from turn-based
-          tactics to real-time 2D co-op and 3D browser experiments. Zero
-          install — open a link and play.
+          A progressive series of browser games — starting with turn-based
+          tactics, moving into party games, 2D co-op, and 3D experiments. Pick
+          a cartridge below and play straight in the browser.
         </p>
       </section>
 
-      <div class="section-label">
-        <span>LEVEL 01 · 2D &amp; TURN-BASED TRILOGY</span>
-        <span>BROWSER / WORKERS</span>
-      </div>
+      <div class="shelf-label">Level 1 · Browser Trilogy</div>
 
-      <section class="deck-grid">
-        <a class="unit-card" href="/chain-react/">
+      <section class="gallery">
+        <!-- Chain React in its own Braun / Teenage Engineering design language -->
+        <a class="card-chain-react" href="/chain-react/">
           <div>
-            <div class="unit-top">
-              <span class="unit-id">UNIT CR-01</span>
-              <span class="unit-pill">LIVE</span>
+            <div class="cr-top">
+              <span class="cr-serial">UNIT CR-01</span>
+              <span class="cr-live">● PLAYABLE</span>
             </div>
-            <h2 class="unit-title">CHAIN REACT</h2>
-            <p class="unit-desc">
-              Turn-based critical-mass grid strategy. Overload sockets to
-              convert opponent marbles and trigger board-sweeping cascades.
+
+            <div class="cr-preview" style="margin: 14px 0" aria-hidden="true">
+              <div class="cr-socket"><div class="cr-marble" style="background:#E63E11"></div></div>
+              <div class="cr-socket"></div>
+              <div class="cr-socket"><div class="cr-marble" style="background:#1557D6"></div></div>
+              <div class="cr-socket"></div>
+              <div class="cr-socket"><div class="cr-marble" style="background:#0E8558"></div></div>
+              <div class="cr-socket"></div>
+              <div class="cr-socket"><div class="cr-marble" style="background:#E63E11"></div></div>
+              <div class="cr-socket"><div class="cr-marble" style="background:#E63E11"></div></div>
+              <div class="cr-socket"><div class="cr-marble" style="background:#D69000"></div></div>
+              <div class="cr-socket"></div>
+            </div>
+
+            <h2 class="cr-title">CHAIN REACT</h2>
+            <p class="cr-desc">
+              Tactile critical-mass grid strategy. Overload sockets to flip
+              opponent marbles and set off chain explosions.
             </p>
-            <div class="pips" aria-hidden="true">
-              <span class="pip" style="background: var(--signal)"></span>
-              <span class="pip" style="background: var(--cobalt)"></span>
-              <span class="pip" style="background: var(--pine)"></span>
-              <span class="pip" style="background: var(--ochre)"></span>
-            </div>
           </div>
-          <div class="unit-foot">
-            <span>2–4P · ONLINE + HOT SEAT</span>
-            <span class="play-cta">LAUNCH →</span>
+          <div class="cr-foot">
+            <span>2–4P · ONLINE &amp; HOT SEAT</span>
+            <span class="cr-cta">PLAY →</span>
           </div>
         </a>
 
-        <div class="unit-card bay">
+        <!-- Upcoming Party Game -->
+        <div class="card-party">
           <div>
-            <div class="unit-top">
-              <span class="unit-id" style="color: var(--muted)">UNIT 02</span>
-              <span class="unit-pill queue">IN QUEUE</span>
+            <div class="party-top">
+              <span>GAME 02 · PARTY</span>
+              <span>UP NEXT</span>
             </div>
-            <h2 class="unit-title">PARTY MODULE</h2>
-            <p class="unit-desc">
-              4–8 player timed phases, simultaneous secret inputs, and shared
-              reveal rounds.
+            <div class="party-stage" style="margin: 14px 0">
+              Timed rounds &amp; bluffing
+            </div>
+            <h2 class="card-title-alt">Party Game</h2>
+            <p class="card-desc-alt">
+              4–8 player simultaneous secret inputs, countdown timers, and
+              dramatic group reveals — with its own distinct visual identity.
             </p>
           </div>
-          <div class="unit-foot">
-            <span>LEVEL 01 · GAME 2</span>
-            <span>BAY EMPTY</span>
+          <div class="card-foot-alt">
+            <span>4–8P · BROWSER</span>
+            <span>IN DESIGN</span>
           </div>
         </div>
 
-        <div class="unit-card bay">
+        <!-- Upcoming 2D Co-op Game -->
+        <div class="card-coop">
           <div>
-            <div class="unit-top">
-              <span class="unit-id" style="color: var(--muted)">UNIT 03</span>
-              <span class="unit-pill queue">IN QUEUE</span>
+            <div class="coop-top">
+              <span>GAME 03 · 2D CO-OP</span>
+              <span>PLANNED</span>
             </div>
-            <h2 class="unit-title">2D CO-OP ARENA</h2>
-            <p class="unit-desc">
-              Slow-paced real-time co-op with a 20 Hz authoritative server tick
-              loop and client interpolation.
+            <div class="coop-radar" style="margin: 14px 0">
+              20 HZ TICK LOOP · CO-OP
+            </div>
+            <h2 class="card-title-alt">Real-Time 2D Co-op</h2>
+            <p class="card-desc-alt">
+              Slow-paced cooperative action with a live server tick loop,
+              smooth interpolation, and shared world threats.
             </p>
           </div>
-          <div class="unit-foot">
-            <span>LEVEL 01 · GAME 3</span>
-            <span>BAY EMPTY</span>
+          <div class="card-foot-alt">
+            <span>2–4P · REAL-TIME</span>
+            <span>IN QUEUE</span>
           </div>
         </div>
       </section>
 
-      <footer class="footer">
-        <span>CLOUDFLARE WORKERS + DURABLE OBJECTS</span>
+      <footer class="site-foot">
+        <span>Built on Cloudflare Workers + Durable Objects</span>
         <a href="https://github.com/mehdiacho/chain-react" target="_blank" rel="noreferrer">
-          GITHUB · MEHDIACHO/CHAIN-REACT
+          github.com/mehdiacho/chain-react
         </a>
       </footer>
     </div>

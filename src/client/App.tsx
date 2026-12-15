@@ -35,6 +35,14 @@ function getSavedName(): string {
   return localStorage.getItem("chain-react-name") ?? "";
 }
 
+function getSavedVolume(key: string, fallback = 50): number {
+  const raw = localStorage.getItem(key);
+  if (raw === null) return fallback;
+  const parsed = Number(raw);
+  if (Number.isNaN(parsed)) return fallback;
+  return Math.max(0, Math.min(100, Math.round(parsed / 10) * 10));
+}
+
 function getRoomCodeFromUrl(): string {
   const params = new URLSearchParams(window.location.search);
   return (params.get("room") ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -65,8 +73,13 @@ export function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
-  const [sfxOn, setSfxOn] = useState(true);
-  const [musicOn, setMusicOn] = useState(true);
+  const [sfxVol, setSfxVol] = useState<number>(() =>
+    getSavedVolume("chain-react-sfx-vol", 50)
+  );
+  const [musicVol, setMusicVol] = useState<number>(() =>
+    getSavedVolume("chain-react-music-vol", 50)
+  );
+  const [mixerOpen, setMixerOpen] = useState(false);
   const [animating, setAnimating] = useState(false);
 
   const wsRef = useRef<WebSocket | null>(null);
@@ -308,18 +321,30 @@ export function App() {
     handleStartHotSeat(cfg.seats, cfg.gridPreset);
   };
 
-  const toggleSfx = () => {
+  // Keep sound engine synced with saved volumes
+  useEffect(() => {
+    soundEngine.setSfxVolume(sfxVol / 100);
+    localStorage.setItem("chain-react-sfx-vol", String(sfxVol));
+  }, [sfxVol]);
+
+  useEffect(() => {
+    soundEngine.setMusicVolume(musicVol / 100);
+    localStorage.setItem("chain-react-music-vol", String(musicVol));
+  }, [musicVol]);
+
+  const updateSfxVol = (next: number) => {
+    const clamped = Math.max(0, Math.min(100, next));
     soundEngine.unlock();
-    const next = !sfxOn;
-    setSfxOn(next);
-    soundEngine.setSfxEnabled(next);
+    setSfxVol(clamped);
+    soundEngine.setSfxVolume(clamped / 100);
+    if (clamped > 0) soundEngine.playPlace(0);
   };
 
-  const toggleMusic = () => {
+  const updateMusicVol = (next: number) => {
+    const clamped = Math.max(0, Math.min(100, next));
     soundEngine.unlock();
-    const next = !musicOn;
-    setMusicOn(next);
-    soundEngine.setMusicEnabled(next);
+    setMusicVol(clamped);
+    soundEngine.setMusicVolume(clamped / 100);
   };
 
   const activePlayer = state ? state.players[state.currentTurnIndex] : null;
@@ -360,11 +385,16 @@ export function App() {
   return (
     <div className={`app-shell ${isPlaying ? "in-match" : ""}`}>
       <header className="topbar">
-        <button className="brand-btn" onClick={handleLeave}>
-          <span className="brand-mark" />
-          <span className="brand-code">CR-01</span>
-          <span className="brand-name">CHAIN REACT</span>
-        </button>
+        <div className="topbar-left">
+          <a className="hub-back-link" href="/" title="Back to Games Hub">
+            ← HUB
+          </a>
+          <button className="brand-btn" onClick={handleLeave}>
+            <span className="brand-mark" />
+            <span className="brand-code">CR-01</span>
+            <span className="brand-name">CHAIN REACT</span>
+          </button>
+        </div>
 
         <div className="topbar-controls">
           {sessionMode === "online" && state && (
@@ -380,21 +410,94 @@ export function App() {
             </span>
           )}
           <button
-            className={`hw-toggle ${sfxOn ? "on" : ""}`}
-            onClick={toggleSfx}
-            aria-label="Toggle sound effects"
+            className={`hw-toggle ${mixerOpen ? "on" : ""}`}
+            onClick={() => {
+              soundEngine.unlock();
+              setMixerOpen((o) => !o);
+            }}
+            aria-expanded={mixerOpen}
+            aria-label="Audio volume controls"
           >
-            SFX
-          </button>
-          <button
-            className={`hw-toggle ${musicOn ? "on" : ""}`}
-            onClick={toggleMusic}
-            aria-label="Toggle music"
-          >
-            BGM
+            VOL {sfxVol === 0 && musicVol === 0 ? "OFF" : `${Math.max(sfxVol, musicVol)}%`}
           </button>
         </div>
       </header>
+
+      {mixerOpen && (
+        <div className="mixer-tray" role="region" aria-label="Audio mixer">
+          <div className="mixer-inner">
+            <div className="rocker-channel">
+              <button
+                className="channel-label"
+                onClick={() => updateSfxVol(sfxVol > 0 ? 0 : 50)}
+                title="Click to mute/unmute SFX"
+              >
+                SFX
+              </button>
+              <button
+                className="step-btn"
+                onClick={() => updateSfxVol(sfxVol - 10)}
+                aria-label="Decrease SFX volume"
+              >
+                −
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={10}
+                value={sfxVol}
+                onChange={(e) => updateSfxVol(Number(e.target.value))}
+                className="vol-slider"
+                aria-label="SFX volume"
+              />
+              <button
+                className="step-btn"
+                onClick={() => updateSfxVol(sfxVol + 10)}
+                aria-label="Increase SFX volume"
+              >
+                +
+              </button>
+              <span className="vol-pct">{String(sfxVol).padStart(3, " ")}%</span>
+            </div>
+
+            <div className="rocker-channel">
+              <button
+                className="channel-label"
+                onClick={() => updateMusicVol(musicVol > 0 ? 0 : 50)}
+                title="Click to mute/unmute BGM"
+              >
+                BGM
+              </button>
+              <button
+                className="step-btn"
+                onClick={() => updateMusicVol(musicVol - 10)}
+                aria-label="Decrease BGM volume"
+              >
+                −
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={10}
+                value={musicVol}
+                onChange={(e) => updateMusicVol(Number(e.target.value))}
+                className="vol-slider"
+                aria-label="BGM volume"
+              />
+              <button
+                className="step-btn"
+                onClick={() => updateMusicVol(musicVol + 10)}
+                aria-label="Increase BGM volume"
+              >
+                +
+              </button>
+              <span className="vol-pct">{String(musicVol).padStart(3, " ")}%</span>
+            </div>
+          </div>
+        </div>
+      )}
 
       <main className={`main-area ${isPlaying ? "main-match" : ""}`}>
         {!state ? (
