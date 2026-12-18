@@ -7,21 +7,21 @@ export function renderGamesHubHtml(): string {
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#0B0C0F" />
+    <meta name="theme-color" content="#0A0B0E" />
     <title>games.mehdiacho.dev</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,800&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@500;600;700&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,800&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
       rel="stylesheet"
     />
     <style>
       :root {
-        --bg: #0b0c0f;
-        --bg-elev: #14161b;
-        --text: #f3f4f6;
-        --muted: #8b909c;
-        --hairline: rgba(255, 255, 255, 0.1);
+        --bg: #0a0b0e;
+        --text: #f8fafc;
+        --muted: rgba(248, 250, 252, 0.72);
+        --accent: #ef233c;
+        --pad-x: clamp(20px, 4.5vw, 64px);
       }
 
       * {
@@ -31,479 +31,621 @@ export function renderGamesHubHtml(): string {
       html,
       body {
         margin: 0;
-        min-height: 100%;
+        width: 100%;
+        height: 100%;
         background: var(--bg);
         color: var(--text);
         font-family: "Inter", system-ui, -apple-system, sans-serif;
+        overflow: hidden;
         -webkit-font-smoothing: antialiased;
+        user-select: none;
       }
 
-      .shell {
-        max-width: 980px;
-        margin: 0 auto;
-        padding: 28px 18px 64px;
-      }
-
-      /* Neutral editorial gallery header */
-      .site-head {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 16px;
-        padding-bottom: 20px;
-        border-bottom: 1px solid var(--hairline);
-      }
-
-      .site-wordmark {
-        font-family: "Fraunces", Georgia, serif;
-        font-size: 1.35rem;
-        font-weight: 700;
-        letter-spacing: -0.02em;
-      }
-
-      .site-wordmark span {
-        color: var(--muted);
-        font-weight: 600;
-      }
-
-      .site-meta {
-        font-family: "IBM Plex Mono", monospace;
-        font-size: 0.72rem;
-        color: var(--muted);
-        letter-spacing: 0.04em;
-      }
-
-      .intro {
-        padding: 36px 0 28px;
-        max-width: 600px;
-      }
-
-      .intro h1 {
-        margin: 0;
-        font-family: "Fraunces", Georgia, serif;
-        font-size: clamp(2rem, 6vw, 3.1rem);
-        font-weight: 600;
-        line-height: 1.08;
-        letter-spacing: -0.025em;
-      }
-
-      .intro p {
-        margin: 14px 0 0;
-        color: var(--muted);
-        font-size: 1rem;
-        line-height: 1.6;
-      }
-
-      .shelf-label {
-        font-family: "IBM Plex Mono", monospace;
-        font-size: 0.72rem;
-        letter-spacing: 0.1em;
-        color: var(--muted);
-        text-transform: uppercase;
-        margin: 12px 0 16px;
-      }
-
-      .gallery {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-        gap: 20px;
-      }
-
-      /* --------------------------------------------------------
-         CARD 1: CHAIN REACT — Braun / Teenage Engineering World
-         -------------------------------------------------------- */
-      .card-chain-react {
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        gap: 18px;
-        padding: 20px;
-        border-radius: 14px;
-        background: #eae7df;
-        background-image: radial-gradient(rgba(25, 25, 24, 0.06) 1px, transparent 0);
-        background-size: 14px 14px;
-        color: #191918;
-        border: 2px solid #191918;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-        text-decoration: none;
-        font-family: "Space Grotesk", system-ui, sans-serif;
-        transition: transform 0.18s ease, box-shadow 0.18s ease;
-      }
-
-      .card-chain-react:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 18px 38px rgba(0, 0, 0, 0.55);
-      }
-
-      .cr-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        font-family: "IBM Plex Mono", monospace;
-        font-size: 0.7rem;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-      }
-
-      .cr-serial {
-        background: #191918;
-        color: #f5f2eb;
-        padding: 2px 7px;
-        border-radius: 3px;
-      }
-
-      .cr-live {
-        color: #0e8558;
-      }
-
-      /* Miniature ceramic pegboard preview inside the Chain React card */
-      .cr-preview {
-        background: #f5f2eb;
-        border: 1.5px solid #191918;
-        border-radius: 8px;
-        padding: 12px;
-        display: grid;
-        grid-template-columns: repeat(5, 1fr);
-        gap: 8px;
-      }
-
-      .cr-socket {
-        aspect-ratio: 1;
-        border-radius: 50%;
-        background: #e3dfd4;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        box-shadow: inset 1px 1px 2px rgba(25, 25, 24, 0.12);
-      }
-
-      .cr-marble {
-        width: 62%;
-        height: 62%;
-        border-radius: 50%;
-        border: 1px solid rgba(25, 25, 24, 0.3);
-        box-shadow: 1px 2px 3px rgba(25, 25, 24, 0.25),
-          inset -2px -2px 3px rgba(0, 0, 0, 0.22),
-          inset 2px 2px 3px rgba(255, 255, 255, 0.5);
-      }
-
-      .cr-title {
-        margin: 0;
-        font-size: 1.55rem;
-        letter-spacing: -0.02em;
-        line-height: 1.05;
-      }
-
-      .cr-desc {
-        margin: 6px 0 0;
-        font-size: 0.88rem;
-        line-height: 1.45;
-        color: #5b584f;
-      }
-
-      .cr-foot {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding-top: 12px;
-        border-top: 1px solid #cbc6b9;
-        font-family: "IBM Plex Mono", monospace;
-        font-size: 0.72rem;
-        font-weight: 700;
-      }
-
-      .cr-cta {
-        background: #e63e11;
-        color: #fff;
-        padding: 5px 10px;
-        border-radius: 5px;
-        border: 1.5px solid #191918;
-        box-shadow: 0 2px 0 #191918;
-      }
-
-      /* --------------------------------------------------------
-         CARD 2: REDLINE — Motorsport Drift Poster World (LIVE)
-         -------------------------------------------------------- */
-      .card-redline {
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        gap: 18px;
-        padding: 20px;
-        border-radius: 14px;
-        background: #14171c;
-        color: #f3f4f6;
-        border: 2px solid #ef233c;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-        text-decoration: none;
-        font-family: "Inter", system-ui, sans-serif;
-        transition: transform 0.18s ease, box-shadow 0.18s ease;
-      }
-
-      .card-redline:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 18px 38px rgba(239, 35, 60, 0.22);
-      }
-
-      .rl-top {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        font-family: "IBM Plex Mono", monospace;
-        font-size: 0.7rem;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-      }
-
-      .rl-tag {
-        color: #ef233c;
-      }
-
-      .rl-live {
-        color: #4ade80;
-      }
-
-      .rl-preview {
-        height: 92px;
-        border-radius: 10px;
-        background: linear-gradient(120deg, #dfd7bc 0%, #dfd7bc 33%, #111620 33%, #111620 66%, #1b2024 66%, #1b2024 100%);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        padding: 10px 12px;
+      /* Full-bleed cross-fading key art backdrops */
+      .stage {
         position: relative;
+        width: 100vw;
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
         overflow: hidden;
       }
 
-      .rl-worlds {
-        display: flex;
-        width: 100%;
-        justify-content: space-between;
-        font-family: "IBM Plex Mono", monospace;
-        font-size: 0.6rem;
-        font-weight: 700;
-        letter-spacing: 0.06em;
+      .backdrop {
+        position: absolute;
+        inset: -2%;
+        background-size: cover;
+        background-position: center;
+        opacity: 0;
+        transform: scale(1.04);
+        transition: opacity 0.45s ease, transform 0.9s ease;
+        z-index: 0;
       }
 
-      .rl-title {
-        margin: 0;
-        font-family: "Barlow Condensed", sans-serif;
-        font-style: italic;
-        font-weight: 800;
-        font-size: 2rem;
-        line-height: 0.95;
-        letter-spacing: 0.04em;
+      .backdrop.active {
+        opacity: 1;
+        transform: scale(1);
       }
 
-      .rl-cta {
-        background: #ef233c;
-        color: #fff;
-        padding: 5px 10px;
-        border-radius: 5px;
-        font-family: "Barlow Condensed", sans-serif;
-        font-style: italic;
-        font-weight: 800;
-        font-size: 0.95rem;
-        letter-spacing: 0.06em;
-      }
-
-      .card-title-alt {
-        margin: 0;
-        font-size: 1.35rem;
-        font-weight: 700;
-        letter-spacing: -0.01em;
-      }
-
-      .card-desc-alt {
-        margin: 6px 0 0;
-        font-size: 0.86rem;
-        line-height: 1.5;
-        color: var(--muted);
-      }
-
-      .card-foot-alt {
-        display: flex;
-        justify-content: space-between;
-        padding-top: 12px;
-        border-top: 1px solid var(--hairline);
-        font-family: "IBM Plex Mono", monospace;
-        font-size: 0.7rem;
-        color: var(--muted);
-      }
-
-      /* --------------------------------------------------------
-         CARD 3: 2D CO-OP — Phosphor Tactical Radar Preview (Queued)
-         -------------------------------------------------------- */
-      .card-coop {
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        gap: 18px;
-        padding: 20px;
-        border-radius: 14px;
-        background: #0d1714;
-        border: 1px dashed rgba(52, 211, 153, 0.3);
-        color: #e6f4ee;
-      }
-
-      .coop-top {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        font-family: "IBM Plex Mono", monospace;
-        font-size: 0.7rem;
-        color: #34d399;
-        letter-spacing: 0.08em;
-      }
-
-      .coop-radar {
-        height: 92px;
-        border-radius: 10px;
+      /* Atmospheric vignette so hero copy is always razor-sharp */
+      .scrim {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
         background:
-          linear-gradient(rgba(52, 211, 153, 0.08) 1px, transparent 1px),
-          linear-gradient(90deg, rgba(52, 211, 153, 0.08) 1px, transparent 1px),
-          #08110e;
-        background-size: 18px 18px;
-        border: 1px solid rgba(52, 211, 153, 0.22);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-family: "IBM Plex Mono", monospace;
-        font-size: 0.75rem;
-        color: rgba(52, 211, 153, 0.8);
-        letter-spacing: 0.1em;
+          linear-gradient(90deg, rgba(8, 9, 12, 0.9) 0%, rgba(8, 9, 12, 0.58) 46%, rgba(8, 9, 12, 0.16) 100%),
+          linear-gradient(0deg, rgba(8, 9, 12, 0.95) 0%, rgba(8, 9, 12, 0.45) 36%, rgba(8, 9, 12, 0.35) 100%);
+        pointer-events: none;
       }
 
-      .site-foot {
-        margin-top: 44px;
-        padding-top: 16px;
-        border-top: 1px solid var(--hairline);
+      /* Top launcher bar — full width, zero side gaps */
+      .topbar {
+        position: relative;
+        z-index: 5;
         display: flex;
-        flex-wrap: wrap;
+        align-items: center;
         justify-content: space-between;
-        gap: 10px;
+        padding: max(18px, env(safe-area-inset-top)) var(--pad-x) 14px;
+      }
+
+      .launcher-brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-family: "Fraunces", Georgia, serif;
+        font-size: 1.25rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .launcher-brand span {
+        color: var(--muted);
+        font-weight: 500;
+      }
+
+      .top-right {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .pad-badge {
+        display: none;
+        align-items: center;
+        gap: 6px;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.7rem;
+        font-weight: 700;
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: rgba(34, 197, 94, 0.18);
+        border: 1px solid rgba(34, 197, 94, 0.55);
+        color: #86efac;
+        letter-spacing: 0.06em;
+      }
+
+      .pad-badge.visible {
+        display: inline-flex;
+      }
+
+      .gh-link {
         font-family: "IBM Plex Mono", monospace;
         font-size: 0.72rem;
         color: var(--muted);
+        text-decoration: none;
+        padding: 5px 10px;
+        border-radius: 6px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(0, 0, 0, 0.25);
+        transition: color 0.15s ease, border-color 0.15s ease;
       }
 
-      .site-foot a {
-        color: var(--text);
+      .gh-link:hover {
+        color: #fff;
+        border-color: rgba(255, 255, 255, 0.45);
+      }
+
+      /* Left-aligned hero spotlight */
+      .hero {
+        position: relative;
+        z-index: 4;
+        padding: 0 var(--pad-x);
+        max-width: 780px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        transition: opacity 0.22s ease;
+      }
+
+      .hero-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.74rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+      }
+
+      .status-tag {
+        padding: 3px 9px;
+        border-radius: 4px;
+        background: var(--accent);
+        color: #fff;
+      }
+
+      .status-tag.soon {
+        background: rgba(255, 255, 255, 0.14);
+        color: #e2e8f0;
+      }
+
+      .hero-title {
+        margin: 0;
+        font-size: clamp(3rem, 8.5vw, 6.2rem);
+        line-height: 0.92;
+        letter-spacing: -0.02em;
+      }
+
+      .hero-title.font-redline {
+        font-family: "Barlow Condensed", sans-serif;
+        font-style: italic;
+        font-weight: 800;
+        letter-spacing: 0.03em;
+      }
+
+      .hero-title.font-cr {
+        font-family: "Space Grotesk", sans-serif;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+      }
+
+      .hero-title.font-adv {
+        font-family: "Fraunces", Georgia, serif;
+        font-weight: 700;
+      }
+
+      .hero-desc {
+        margin: 0;
+        font-size: clamp(0.98rem, 1.5vw, 1.18rem);
+        line-height: 1.55;
+        color: var(--muted);
+        max-width: 560px;
+      }
+
+      .hero-actions {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-top: 6px;
+      }
+
+      .play-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 28px;
+        border-radius: 10px;
+        background: var(--accent);
+        color: #fff;
         text-decoration: none;
-        border-bottom: 1px solid var(--hairline);
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.92rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        border: 2px solid rgba(255, 255, 255, 0.25);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+        cursor: pointer;
+        transition: transform 0.12s ease, filter 0.15s ease;
+      }
+
+      .play-btn:hover {
+        transform: translateY(-2px);
+        filter: brightness(1.08);
+      }
+
+      .play-btn.disabled {
+        background: rgba(255, 255, 255, 0.12);
+        color: rgba(255, 255, 255, 0.55);
+        pointer-events: none;
+        box-shadow: none;
+      }
+
+      .hero-specs {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.72rem;
+        color: var(--muted);
+        letter-spacing: 0.05em;
+      }
+
+      /* Bottom full-width launcher dock */
+      .dock-wrap {
+        position: relative;
+        z-index: 5;
+        padding: 16px var(--pad-x) max(22px, env(safe-area-inset-bottom));
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .dock {
+        display: flex;
+        gap: 16px;
+        overflow-x: auto;
+        padding: 8px 4px;
+        scrollbar-width: none;
+      }
+
+      .dock::-webkit-scrollbar {
+        display: none;
+      }
+
+      .tile {
+        position: relative;
+        flex: 0 0 clamp(220px, 24vw, 310px);
+        aspect-ratio: 16 / 9;
+        border-radius: 14px;
+        overflow: hidden;
+        border: 2.5px solid rgba(255, 255, 255, 0.18);
+        background-size: cover;
+        background-position: center;
+        cursor: pointer;
+        padding: 0;
+        text-align: left;
+        transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      }
+
+      .tile::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(0deg, rgba(0, 0, 0, 0.84) 0%, rgba(0, 0, 0, 0.12) 60%);
+      }
+
+      .tile.selected {
+        transform: translateY(-6px) scale(1.03);
+        border-color: #ffffff;
+        box-shadow: 0 0 0 3px var(--tile-accent, #ef233c), 0 18px 34px rgba(0, 0, 0, 0.65);
+      }
+
+      .tile-label {
+        position: absolute;
+        left: 14px;
+        right: 14px;
+        bottom: 12px;
+        z-index: 2;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .tile-title {
+        font-size: 1.25rem;
+        font-weight: 800;
+        color: #fff;
+        line-height: 1;
+      }
+
+      .tile-sub {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.62rem;
+        font-weight: 700;
+        color: rgba(255, 255, 255, 0.78);
+        letter-spacing: 0.06em;
+        margin-top: 3px;
+      }
+
+      .tile-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #4ade80;
+        box-shadow: 0 0 10px #4ade80;
+        flex-shrink: 0;
+      }
+
+      .tile-dot.soon {
+        background: rgba(255, 255, 255, 0.35);
+        box-shadow: none;
+      }
+
+      /* Console legend bar */
+      .legend {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.7rem;
+        color: var(--muted);
+        letter-spacing: 0.05em;
+      }
+
+      .prompts {
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+
+      .glyph {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 5px;
+        border-radius: 5px;
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        color: #fff;
+        font-weight: 700;
+        font-size: 0.66rem;
+        margin-right: 5px;
+      }
+
+      @media (max-width: 680px) {
+        .tile {
+          flex: 0 0 72vw;
+        }
+        .legend-right {
+          display: none;
+        }
+        .hero-actions {
+          flex-direction: column;
+          align-items: flex-start;
+        }
       }
     </style>
   </head>
   <body>
-    <div class="shell">
-      <header class="site-head">
-        <div class="site-wordmark">games<span>.mehdiacho.dev</span></div>
-        <div class="site-meta">MULTIPLAYER SANDBOX</div>
+    <div class="stage" id="stage">
+      <!-- Cross-fading full-bleed backdrops -->
+      <div class="backdrop active" id="bg-0" style="background-image:url('/art/hub-redline.jpg')"></div>
+      <div class="backdrop" id="bg-1" style="background-image:url('/art/hub-chain-react.jpg')"></div>
+      <div class="backdrop" id="bg-2" style="background-image:url('/art/hub-adventure.jpg')"></div>
+      <div class="scrim"></div>
+
+      <header class="topbar">
+        <div class="launcher-brand">games<span>.mehdiacho.dev</span></div>
+        <div class="top-right">
+          <span class="pad-badge" id="pad-badge">● XBOX CONTROLLER</span>
+          <a class="gh-link" href="https://github.com/mehdiacho" target="_blank" rel="noreferrer">
+            github.com/mehdiacho
+          </a>
+        </div>
       </header>
 
-      <section class="intro">
-        <h1>Small multiplayer games, each with its own world.</h1>
-        <p>
-          A progressive series of browser games — starting with turn-based
-          tactics, moving into party games, 2D co-op, and 3D experiments. Pick
-          a cartridge below and play straight in the browser.
-        </p>
-      </section>
-
-      <div class="shelf-label">Level 1 · Browser Trilogy</div>
-
-      <section class="gallery">
-        <!-- Chain React in its own Braun / Teenage Engineering design language -->
-        <a class="card-chain-react" href="/chain-react/">
-          <div>
-            <div class="cr-top">
-              <span class="cr-serial">UNIT CR-01</span>
-              <span class="cr-live">● PLAYABLE</span>
-            </div>
-
-            <div class="cr-preview" style="margin: 14px 0" aria-hidden="true">
-              <div class="cr-socket"><div class="cr-marble" style="background:#E63E11"></div></div>
-              <div class="cr-socket"></div>
-              <div class="cr-socket"><div class="cr-marble" style="background:#1557D6"></div></div>
-              <div class="cr-socket"></div>
-              <div class="cr-socket"><div class="cr-marble" style="background:#0E8558"></div></div>
-              <div class="cr-socket"></div>
-              <div class="cr-socket"><div class="cr-marble" style="background:#E63E11"></div></div>
-              <div class="cr-socket"><div class="cr-marble" style="background:#E63E11"></div></div>
-              <div class="cr-socket"><div class="cr-marble" style="background:#D69000"></div></div>
-              <div class="cr-socket"></div>
-            </div>
-
-            <h2 class="cr-title">CHAIN REACT</h2>
-            <p class="cr-desc">
-              Tactile critical-mass grid strategy. Overload sockets to flip
-              opponent marbles and set off chain explosions.
-            </p>
-          </div>
-          <div class="cr-foot">
-            <span>2–4P · ONLINE &amp; HOT SEAT</span>
-            <span class="cr-cta">PLAY →</span>
-          </div>
-        </a>
-
-        <!-- REDLINE in its own motorsport design language -->
-        <a class="card-redline" href="/redline/">
-          <div>
-            <div class="rl-top">
-              <span class="rl-tag">TIER 01 · RACING</span>
-              <span class="rl-live">● PLAYABLE</span>
-            </div>
-            <div class="rl-preview" style="margin: 14px 0" aria-hidden="true">
-              <div class="rl-worlds">
-                <span style="color:#231F1B">RALLY</span>
-                <span style="color:#F59E0B">MIDNIGHT</span>
-                <span style="color:#EF233C">PIT-WALL</span>
-              </div>
-            </div>
-            <h2 class="rl-title">REDLINE</h2>
-            <p class="card-desc-alt">
-              Top-down 2D arcade drift racer across 3 visual worlds. Drift to
-              charge nitro, race your PB ghost, 1–3P local keyboard/Xbox pads,
-              or 2–8P online rooms.
-            </p>
-          </div>
-          <div class="card-foot-alt" style="align-items:center">
-            <span>SOLO · 1–3P LOCAL · 8P ONLINE</span>
-            <span class="rl-cta">RACE →</span>
-          </div>
-        </a>
-
-        <!-- Upcoming Short Adventure Game -->
-        <div class="card-coop">
-          <div>
-            <div class="coop-top">
-              <span>TIER 01 · ADVENTURE</span>
-              <span>UP NEXT</span>
-            </div>
-            <div class="coop-radar" style="margin: 14px 0">
-              2D CO-OP PUZZLE ADVENTURE
-            </div>
-            <h2 class="card-title-alt">Short Adventure</h2>
-            <p class="card-desc-alt">
-              Compact top-down tile &amp; puzzle adventure — explore rooms,
-              flip switches, unlock keys, and solve puzzles solo or co-op.
-            </p>
-          </div>
-          <div class="card-foot-alt">
-            <span>1–2P · BROWSER</span>
-            <span>IN QUEUE</span>
-          </div>
+      <main class="hero" id="hero">
+        <div class="hero-meta">
+          <span class="status-tag" id="h-status">PLAYABLE NOW</span>
+          <span id="h-tier">TIER 01 · RACING</span>
         </div>
-      </section>
+        <h1 class="hero-title font-redline" id="h-title">REDLINE</h1>
+        <p class="hero-desc" id="h-desc">
+          Top-down arcade drift racer across three distinct visual worlds — Valle Rally, Midnight Touge, and GP-01 Pit-Wall.
+        </p>
+        <div class="hero-actions">
+          <a class="play-btn" id="h-play" href="/redline/">
+            <span class="glyph" id="h-play-glyph">A</span>
+            <span id="h-play-text">LAUNCH GAME</span>
+          </a>
+          <span class="hero-specs" id="h-specs">SOLO · 1–3P LOCAL · 8P ONLINE · XBOX PAD</span>
+        </div>
+      </main>
 
-      <footer class="site-foot">
-        <span>Built on Cloudflare Workers + Durable Objects</span>
-        <a href="https://github.com/mehdiacho/chain-react" target="_blank" rel="noreferrer">
-          github.com/mehdiacho/chain-react
-        </a>
+      <footer class="dock-wrap">
+        <div class="dock" id="dock" role="listbox" aria-label="Games"></div>
+        <div class="legend">
+          <div class="prompts" id="prompts">
+            <span><span class="glyph">◀▶</span>BROWSE</span>
+            <span><span class="glyph">ENTER</span>LAUNCH</span>
+          </div>
+          <span class="legend-right">MULTIPLAYER GAME LAUNCHER · MEHDI ACHO</span>
+        </div>
       </footer>
     </div>
+
+    <script>
+      const GAMES = [
+        {
+          id: "redline",
+          title: "REDLINE",
+          titleClass: "font-redline",
+          tileFont: "'Barlow Condensed', sans-serif",
+          tileStyle: "italic",
+          tier: "TIER 01 · RACING",
+          status: "PLAYABLE NOW",
+          playable: true,
+          href: "/redline/",
+          accent: "#ef233c",
+          image: "/art/hub-redline.jpg",
+          desc: "Top-down arcade drift racer across three visual worlds. Drift to charge nitro, beat your saved ghost, race 1–3 players locally, or host an 8-player online room.",
+          specs: "SOLO · 1–3P LOCAL · 8P ONLINE · XBOX PAD",
+          tileSub: "RACING · 1–8P"
+        },
+        {
+          id: "chain-react",
+          title: "CHAIN REACT",
+          titleClass: "font-cr",
+          tileFont: "'Space Grotesk', sans-serif",
+          tileStyle: "normal",
+          tier: "TIER 01 · STRATEGY",
+          status: "PLAYABLE NOW",
+          playable: true,
+          href: "/chain-react/",
+          accent: "#e63e11",
+          image: "/art/hub-chain-react.jpg",
+          desc: "Tactile critical-mass grid strategy inspired by Braun & Teenage Engineering hardware. Overload corners, edges, and centers to flip opponent marbles in cascading explosions.",
+          specs: "2–4P · HOT SEAT · ONLINE · CPU BOTS",
+          tileSub: "STRATEGY · 2–4P"
+        },
+        {
+          id: "adventure",
+          title: "Short Adventure",
+          titleClass: "font-adv",
+          tileFont: "'Fraunces', Georgia, serif",
+          tileStyle: "normal",
+          tier: "TIER 01 · ADVENTURE",
+          status: "COMING SOON",
+          playable: false,
+          href: "#",
+          accent: "#10b981",
+          image: "/art/hub-adventure.jpg",
+          desc: "A cozy top-down 2D puzzle adventure. Explore interconnected ruins, flip switches, gather keys, and solve rooms solo or in 2-player co-op.",
+          specs: "1–2P · CO-OP PUZZLE · IN DEVELOPMENT",
+          tileSub: "ADVENTURE · SOON"
+        }
+      ];
+
+      let selected = 0;
+      let gamepadMode = false;
+
+      const dock = document.getElementById("dock");
+      const hStatus = document.getElementById("h-status");
+      const hTier = document.getElementById("h-tier");
+      const hTitle = document.getElementById("h-title");
+      const hDesc = document.getElementById("h-desc");
+      const hPlay = document.getElementById("h-play");
+      const hPlayGlyph = document.getElementById("h-play-glyph");
+      const hPlayText = document.getElementById("h-play-text");
+      const hSpecs = document.getElementById("h-specs");
+      const padBadge = document.getElementById("pad-badge");
+      const prompts = document.getElementById("prompts");
+
+      // Build bottom launcher tiles
+      GAMES.forEach((g, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "tile" + (idx === 0 ? " selected" : "");
+        btn.style.backgroundImage = "url('" + g.image + "')";
+        btn.style.setProperty("--tile-accent", g.accent);
+        btn.innerHTML =
+          '<div class="tile-label">' +
+            '<div>' +
+              '<div class="tile-title" style="font-family:' + g.tileFont + ';font-style:' + g.tileStyle + '">' + g.title + '</div>' +
+              '<div class="tile-sub">' + g.tileSub + '</div>' +
+            '</div>' +
+            '<span class="tile-dot' + (g.playable ? '' : ' soon') + '"></span>' +
+          '</div>';
+        btn.addEventListener("mouseenter", () => selectGame(idx));
+        btn.addEventListener("click", () => {
+          if (selected === idx && g.playable) {
+            window.location.href = g.href;
+          } else {
+            selectGame(idx);
+          }
+        });
+        dock.appendChild(btn);
+      });
+
+      function updatePrompts() {
+        hPlayGlyph.textContent = gamepadMode ? "A" : "▶";
+        prompts.innerHTML = gamepadMode
+          ? '<span><span class="glyph">◀▶</span>BROWSE</span><span><span class="glyph">LB/RB</span>JUMP</span><span><span class="glyph">A</span>LAUNCH</span>'
+          : '<span><span class="glyph">◀▶</span>BROWSE</span><span><span class="glyph">ENTER</span>LAUNCH</span>';
+      }
+
+      function selectGame(idx) {
+        const clamped = Math.max(0, Math.min(GAMES.length - 1, idx)); // NO looping
+        if (clamped === selected) return;
+        selected = clamped;
+        const g = GAMES[selected];
+
+        document.documentElement.style.setProperty("--accent", g.accent);
+        GAMES.forEach((_, i) => {
+          document.getElementById("bg-" + i).classList.toggle("active", i === selected);
+        });
+
+        const tiles = dock.querySelectorAll(".tile");
+        tiles.forEach((t, i) => t.classList.toggle("selected", i === selected));
+        tiles[selected].scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+
+        hStatus.textContent = g.status;
+        hStatus.classList.toggle("soon", !g.playable);
+        hTier.textContent = g.tier;
+        hTitle.textContent = g.title;
+        hTitle.className = "hero-title " + g.titleClass;
+        hDesc.textContent = g.desc;
+        hSpecs.textContent = g.specs;
+        hPlay.href = g.href;
+        hPlay.classList.toggle("disabled", !g.playable);
+        hPlayText.textContent = g.playable ? "LAUNCH GAME" : "COMING SOON";
+      }
+
+      function launchSelected() {
+        const g = GAMES[selected];
+        if (g && g.playable) window.location.href = g.href;
+      }
+
+      window.addEventListener("keydown", (e) => {
+        if (e.code === "ArrowRight" || e.code === "KeyD") {
+          e.preventDefault();
+          gamepadMode = false;
+          updatePrompts();
+          selectGame(selected + 1);
+        } else if (e.code === "ArrowLeft" || e.code === "KeyA") {
+          e.preventDefault();
+          gamepadMode = false;
+          updatePrompts();
+          selectGame(selected - 1);
+        } else if (e.code === "Enter" || e.code === "Space") {
+          e.preventDefault();
+          launchSelected();
+        }
+      });
+
+      // Xbox controller support starting right on the Hub
+      let prevA = false, prevLB = false, prevRB = false;
+      let heldDir = 0, nextRepeat = 0;
+
+      function pollGamepad(now) {
+        const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+        let pad = null;
+        for (const p of pads) {
+          if (p && p.connected) { pad = p; break; }
+        }
+        padBadge.classList.toggle("visible", Boolean(pad));
+
+        if (pad) {
+          const ax = pad.axes[0] || 0;
+          let dir = 0;
+          if (pad.buttons[15]?.pressed || ax > 0.58) dir = 1;
+          else if (pad.buttons[14]?.pressed || ax < -0.58) dir = -1;
+
+          const a = Boolean(pad.buttons[0]?.pressed);
+          const lb = Boolean(pad.buttons[4]?.pressed);
+          const rb = Boolean(pad.buttons[5]?.pressed);
+
+          if ((dir || a || lb || rb) && !gamepadMode) {
+            gamepadMode = true;
+            updatePrompts();
+          }
+
+          if (dir !== 0) {
+            if (dir !== heldDir) {
+              heldDir = dir;
+              nextRepeat = now + 290;
+              selectGame(selected + dir);
+            } else if (now >= nextRepeat) {
+              nextRepeat = now + 150;
+              selectGame(selected + dir);
+            }
+          } else {
+            heldDir = 0;
+          }
+
+          if (rb && !prevRB) selectGame(selected + 1);
+          if (lb && !prevLB) selectGame(selected - 1);
+          if (a && !prevA) launchSelected();
+
+          prevA = a; prevLB = lb; prevRB = rb;
+        }
+        requestAnimationFrame(pollGamepad);
+      }
+
+      updatePrompts();
+      requestAnimationFrame(pollGamepad);
+    </script>
   </body>
 </html>`;
 }
