@@ -12,7 +12,7 @@ export function renderGamesHubHtml(): string {
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@500;600;700&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;1,800&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Mono:wght@500;600;700&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap"
       rel="stylesheet"
     />
     <style>
@@ -222,44 +222,90 @@ export function renderGamesHubHtml(): string {
       }
 
       /* --------------------------------------------------------
-         CARD 2: PARTY GAME — Bold Risograph Zine Preview (Queued)
+         CARD 2: REDLINE — Motorsport Drift Poster World (LIVE)
          -------------------------------------------------------- */
-      .card-party {
+      .card-redline {
         display: flex;
         flex-direction: column;
         justify-content: space-between;
         gap: 18px;
         padding: 20px;
         border-radius: 14px;
-        background: #1b1826;
-        border: 1px dashed rgba(255, 196, 61, 0.32);
-        color: #f6f1e9;
-        position: relative;
-        overflow: hidden;
+        background: #14171c;
+        color: #f3f4f6;
+        border: 2px solid #ef233c;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        text-decoration: none;
+        font-family: "Inter", system-ui, sans-serif;
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
       }
 
-      .party-top {
+      .card-redline:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 18px 38px rgba(239, 35, 60, 0.22);
+      }
+
+      .rl-top {
         display: flex;
         justify-content: space-between;
         align-items: center;
         font-family: "IBM Plex Mono", monospace;
         font-size: 0.7rem;
-        color: #ffc43d;
+        font-weight: 700;
         letter-spacing: 0.08em;
       }
 
-      .party-stage {
+      .rl-tag {
+        color: #ef233c;
+      }
+
+      .rl-live {
+        color: #4ade80;
+      }
+
+      .rl-preview {
         height: 92px;
         border-radius: 10px;
-        background: linear-gradient(135deg, rgba(255, 196, 61, 0.14), rgba(236, 72, 153, 0.14));
-        border: 1px solid rgba(255, 196, 61, 0.22);
+        background: linear-gradient(120deg, #dfd7bc 0%, #dfd7bc 33%, #111620 33%, #111620 66%, #1b2024 66%, #1b2024 100%);
+        border: 1px solid rgba(255, 255, 255, 0.14);
         display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
-        font-family: "Fraunces", Georgia, serif;
-        font-size: 1.05rem;
-        color: rgba(255, 241, 214, 0.8);
+        align-items: flex-end;
+        justify-content: space-between;
+        padding: 10px 12px;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .rl-worlds {
+        display: flex;
+        width: 100%;
+        justify-content: space-between;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.6rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+      }
+
+      .rl-title {
+        margin: 0;
+        font-family: "Barlow Condensed", sans-serif;
+        font-style: italic;
+        font-weight: 800;
+        font-size: 2rem;
+        line-height: 0.95;
+        letter-spacing: 0.04em;
+      }
+
+      .rl-cta {
+        background: #ef233c;
+        color: #fff;
+        padding: 5px 10px;
+        border-radius: 5px;
+        font-family: "Barlow Condensed", sans-serif;
+        font-style: italic;
+        font-weight: 800;
+        font-size: 0.95rem;
+        letter-spacing: 0.06em;
       }
 
       .card-title-alt {
@@ -401,46 +447,51 @@ export function renderGamesHubHtml(): string {
           </div>
         </a>
 
-        <!-- Upcoming Party Game -->
-        <div class="card-party">
+        <!-- REDLINE in its own motorsport design language -->
+        <a class="card-redline" href="/redline/">
           <div>
-            <div class="party-top">
-              <span>GAME 02 · PARTY</span>
-              <span>UP NEXT</span>
+            <div class="rl-top">
+              <span class="rl-tag">TIER 01 · RACING</span>
+              <span class="rl-live">● PLAYABLE</span>
             </div>
-            <div class="party-stage" style="margin: 14px 0">
-              Timed rounds &amp; bluffing
+            <div class="rl-preview" style="margin: 14px 0" aria-hidden="true">
+              <div class="rl-worlds">
+                <span style="color:#231F1B">RALLY</span>
+                <span style="color:#F59E0B">MIDNIGHT</span>
+                <span style="color:#EF233C">PIT-WALL</span>
+              </div>
             </div>
-            <h2 class="card-title-alt">Party Game</h2>
+            <h2 class="rl-title">REDLINE</h2>
             <p class="card-desc-alt">
-              4–8 player simultaneous secret inputs, countdown timers, and
-              dramatic group reveals — with its own distinct visual identity.
+              Top-down 2D arcade drift racer across 3 visual worlds. Drift to
+              charge nitro, race your PB ghost, 1–3P local keyboard/Xbox pads,
+              or 2–8P online rooms.
             </p>
           </div>
-          <div class="card-foot-alt">
-            <span>4–8P · BROWSER</span>
-            <span>IN DESIGN</span>
+          <div class="card-foot-alt" style="align-items:center">
+            <span>SOLO · 1–3P LOCAL · 8P ONLINE</span>
+            <span class="rl-cta">RACE →</span>
           </div>
-        </div>
+        </a>
 
-        <!-- Upcoming 2D Co-op Game -->
+        <!-- Upcoming Short Adventure Game -->
         <div class="card-coop">
           <div>
             <div class="coop-top">
-              <span>GAME 03 · 2D CO-OP</span>
-              <span>PLANNED</span>
+              <span>TIER 01 · ADVENTURE</span>
+              <span>UP NEXT</span>
             </div>
             <div class="coop-radar" style="margin: 14px 0">
-              20 HZ TICK LOOP · CO-OP
+              2D CO-OP PUZZLE ADVENTURE
             </div>
-            <h2 class="card-title-alt">Real-Time 2D Co-op</h2>
+            <h2 class="card-title-alt">Short Adventure</h2>
             <p class="card-desc-alt">
-              Slow-paced cooperative action with a live server tick loop,
-              smooth interpolation, and shared world threats.
+              Compact top-down tile &amp; puzzle adventure — explore rooms,
+              flip switches, unlock keys, and solve puzzles solo or co-op.
             </p>
           </div>
           <div class="card-foot-alt">
-            <span>2–4P · REAL-TIME</span>
+            <span>1–2P · BROWSER</span>
             <span>IN QUEUE</span>
           </div>
         </div>

@@ -13,6 +13,7 @@ import {
 export interface Env {
   GAME_ROOM: DurableObjectNamespace<GameRoom>;
   ASSETS: Fetcher;
+  REDLINE?: Fetcher;
 }
 
 interface SocketAttachment {

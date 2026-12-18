@@ -26,6 +26,14 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
+    // Forward /redline and /redline/* (including WebSockets) to the standalone redline Worker
+    if (
+      (url.pathname === "/redline" || url.pathname.startsWith("/redline/")) &&
+      env.REDLINE
+    ) {
+      return env.REDLINE.fetch(request);
+    }
+
     // Serve the Games Hub landing page at /
     if (url.pathname === "/") {
       return new Response(renderGamesHubHtml(), {
