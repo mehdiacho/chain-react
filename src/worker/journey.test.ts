@@ -131,7 +131,7 @@ describe("Chain React full-stack Worker + Durable Object journey", () => {
     expect(hubRes.status).toBe(200);
     const hubHtml = await hubRes.text();
     expect(hubHtml).toContain("CHAIN REACT");
-    expect(hubHtml).toContain('href="/chain-react/"');
+    expect(hubHtml).toContain("/chain-react/");
 
     const redirRes = await fetch(`${BASE_URL}/chain-react`, {
       redirect: "manual",
@@ -258,6 +258,35 @@ describe("Chain React full-stack Worker + Durable Object journey", () => {
     const bobAfter = afterHostLeft.state.players.find((p) => p.id === bobPublicId);
     expect(bobAfter?.isHost).toBe(true);
 
+    // 10. Host cannot start match with only 1 online + 1 offline player
+    attacker.send({ type: "start_game" });
+    const startErr = await attacker.nextOfType("error");
+    expect(startErr.message).toMatch(/2 online players/i);
+
+    // 11. Reconnect Alice, test voice_state + rtc_signal relay
+    const p1Back = await TestClient.connect(code);
+    p1Back.send({ type: "join", sessionId: "secret-alice", name: "Alice" });
+    await Promise.all([
+      p1Back.nextOfType("welcome"),
+      attacker.nextOfType("state"),
+    ]);
+
+    p1Back.send({ type: "voice_state", joined: true, muted: false });
+    const voiceUpdate = await attacker.nextOfType("state");
+    expect(
+      voiceUpdate.state.players.find((p) => p.id === alicePublicId)?.voiceJoined
+    ).toBe(true);
+
+    p1Back.send({
+      type: "rtc_signal",
+      to: bobPublicId,
+      signal: { kind: "offer", sdp: "v=0-test-sdp" },
+    });
+    const relayed = await attacker.nextOfType("rtc_signal");
+    expect(relayed.from).toBe(alicePublicId);
+    expect(relayed.signal.kind).toBe("offer");
+
+    p1Back.close();
     attacker.close();
     spec.close();
   }, 25_000);

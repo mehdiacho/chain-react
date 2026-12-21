@@ -115,6 +115,8 @@ export interface Player {
   eliminated: boolean;
   turnsTaken: number;
   orbCount: number;
+  voiceJoined?: boolean;
+  voiceMuted?: boolean;
 }
 
 export type RoomPhase = "lobby" | "playing" | "finished";
@@ -130,6 +132,8 @@ export interface RoomState {
   turnNumber: number;
   board: Cell[][];
   winnerId: string | null;
+  /** Epoch ms when an offline player's turn will automatically be skipped */
+  turnSkipAt?: number | null;
 }
 
 export interface CellExplosion {
@@ -157,19 +161,29 @@ export interface MoveEvent {
   winnerId: string | null;
 }
 
+export type RtcSignalPayload =
+  | { kind: "offer"; sdp: string }
+  | { kind: "answer"; sdp: string }
+  | { kind: "ice"; candidate: RTCIceCandidateInit };
+
 export type ClientMessage =
   | { type: "join"; sessionId: string; name: string }
   | { type: "set_grid"; gridPreset: GridPresetId }
   | { type: "add_bot" }
   | { type: "remove_bot"; playerId: string }
+  | { type: "remove_player"; playerId: string }
   | { type: "start_game" }
   | { type: "place_orb"; row: number; col: number }
+  | { type: "skip_offline_turn" }
   | { type: "restart_game" }
+  | { type: "voice_state"; joined: boolean; muted: boolean }
+  | { type: "rtc_signal"; to: string; signal: RtcSignalPayload }
   | { type: "ping" };
 
 export type ServerMessage =
   | { type: "welcome"; playerId: string; state: RoomState }
   | { type: "state"; state: RoomState }
   | { type: "move_result"; move: MoveEvent; state: RoomState }
+  | { type: "rtc_signal"; from: string; signal: RtcSignalPayload }
   | { type: "error"; message: string }
   | { type: "pong" };

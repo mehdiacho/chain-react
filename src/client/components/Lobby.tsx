@@ -15,6 +15,7 @@ export interface HotSeatSeat {
 interface HomeScreenProps {
   initialName: string;
   initialCode: string;
+  initialMode?: "online" | "hotseat";
   loading: boolean;
   error: string | null;
   onCreateRoom: (name: string) => void;
@@ -25,6 +26,7 @@ interface HomeScreenProps {
 export function HomeScreen({
   initialName,
   initialCode,
+  initialMode,
   loading,
   error,
   onCreateRoom,
@@ -32,7 +34,7 @@ export function HomeScreen({
   onStartHotSeat,
 }: HomeScreenProps) {
   const [mode, setMode] = useState<"online" | "hotseat">(
-    initialCode ? "online" : "hotseat"
+    initialMode ?? (initialCode ? "online" : "hotseat")
   );
   const [name, setName] = useState(initialName || "Player 1");
   const [code, setCode] = useState(initialCode);
@@ -244,9 +246,16 @@ interface RoomLobbyProps {
   state: RoomState;
   myPlayerId: string | null;
   error: string | null;
+  voiceJoined: boolean;
+  voiceMuted: boolean;
+  voiceError: string | null;
+  speakingIds: Set<string>;
+  onToggleVoice: () => void;
+  onToggleMute: () => void;
   onSetGrid: (preset: GridPresetId) => void;
   onAddBot: () => void;
   onRemoveBot: (botId: string) => void;
+  onRemoveOfflinePlayer: (playerId: string) => void;
   onStartGame: () => void;
   onLeave: () => void;
 }
@@ -255,15 +264,26 @@ export function RoomLobby({
   state,
   myPlayerId,
   error,
+  voiceJoined,
+  voiceMuted,
+  voiceError,
+  speakingIds,
+  onToggleVoice,
+  onToggleMute,
   onSetGrid,
   onAddBot,
   onRemoveBot,
+  onRemoveOfflinePlayer,
   onStartGame,
   onLeave,
 }: RoomLobbyProps) {
   const [copied, setCopied] = useState(false);
   const me = state.players.find((p) => p.id === myPlayerId);
   const isHost = Boolean(me?.isHost);
+
+  const onlinePlayers = state.players.filter((p) => p.connected || p.isBot);
+  const offlinePlayers = state.players.filter((p) => !p.connected && !p.isBot);
+  const voiceCount = state.players.filter((p) => p.voiceJoined).length;
 
   const shareUrl = `${window.location.origin}${import.meta.env.BASE_URL}?room=${state.code}`;
 
@@ -295,9 +315,36 @@ export function RoomLobby({
           </div>
         </div>
 
+        {/* Voice Chat Control Bar */}
+        <div className="voice-bar">
+          <div className="voice-info">
+            <span className={`voice-led ${voiceJoined ? (voiceMuted ? "muted" : "live") : ""}`} />
+            <span className="mono-hint">
+              VOICE COMMS {voiceCount > 0 ? `· ${voiceCount} LIVE` : "· STANDBY"}
+            </span>
+          </div>
+          <div className="voice-actions">
+            {voiceJoined && (
+              <button
+                className={`key-btn key-xs ${voiceMuted ? "key-ghost" : ""}`}
+                onClick={onToggleMute}
+              >
+                {voiceMuted ? "UNMUTE" : "MUTE"}
+              </button>
+            )}
+            <button
+              className={`key-btn key-xs ${voiceJoined ? "key-ghost" : "key-primary"}`}
+              onClick={onToggleVoice}
+            >
+              {voiceJoined ? "LEAVE VOICE" : "JOIN VOICE"}
+            </button>
+          </div>
+        </div>
+        {voiceError && <div className="error-strip">{voiceError}</div>}
+
         <div className="panel-head" style={{ marginTop: 18 }}>
-          <span>CONNECTED UNITS ({state.players.length}/4)</span>
-          {isHost && state.players.length < 4 && (
+          <span>ONLINE UNITS ({onlinePlayers.length}/4)</span>
+          {isHost && onlinePlayers.length < 4 && (
             <button className="key-btn key-sm" onClick={onAddBot}>
               + ADD CPU
             </button>
@@ -305,12 +352,13 @@ export function RoomLobby({
         </div>
 
         <div className="seat-list">
-          {state.players.map((p) => {
+          {onlinePlayers.map((p) => {
             const pal = COLOR_PALETTE[p.color];
+            const isSpeaking = speakingIds.has(p.id);
             return (
               <div key={p.id} className="seat-row">
                 <span
-                  className="enamel-pip"
+                  className={`enamel-pip ${isSpeaking ? "speaking" : ""}`}
                   style={{ background: pal.primary }}
                 />
                 <span className="mono-tag">{pal.code}</span>
@@ -319,6 +367,11 @@ export function RoomLobby({
                   {p.id === myPlayerId && <span className="chip">YOU</span>}
                   {p.isHost && <span className="chip">HOST</span>}
                   {p.isBot && <span className="chip chip-cpu">CPU</span>}
+                  {p.voiceJoined && (
+                    <span className={`chip ${p.voiceMuted ? "" : "chip-voice"}`}>
+                      {p.voiceMuted ? "MUTED" : "MIC"}
+                    </span>
+                  )}
                 </span>
                 <span className="roster-status">
                   {p.isBot ? (
@@ -333,16 +386,52 @@ export function RoomLobby({
                     ) : (
                       "RDY"
                     )
-                  ) : p.connected ? (
-                    "ON"
                   ) : (
-                    "OFF"
+                    "ON"
                   )}
                 </span>
               </div>
             );
           })}
         </div>
+
+        {offlinePlayers.length > 0 && (
+          <div className="offline-section">
+            <div className="panel-head" style={{ marginTop: 14 }}>
+              <span>OFFLINE ({offlinePlayers.length})</span>
+              <span className="mono-hint">REJOINS VIA LINK</span>
+            </div>
+            <div className="seat-list">
+              {offlinePlayers.map((p) => {
+                const pal = COLOR_PALETTE[p.color];
+                return (
+                  <div key={p.id} className="seat-row seat-offline">
+                    <span
+                      className="enamel-pip"
+                      style={{ background: pal.primary, opacity: 0.4 }}
+                    />
+                    <span className="mono-tag">{pal.code}</span>
+                    <span className="roster-name">{p.name}</span>
+                    <span className="roster-status">
+                      {isHost ? (
+                        <button
+                          className="icon-x"
+                          onClick={() => onRemoveOfflinePlayer(p.id)}
+                          aria-label={`Remove offline player ${p.name}`}
+                          title="Remove from lobby"
+                        >
+                          ×
+                        </button>
+                      ) : (
+                        "OFFLINE"
+                      )}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div className="panel-head" style={{ marginTop: 18 }}>
           <span>GRID MATRIX</span>
@@ -370,12 +459,12 @@ export function RoomLobby({
         {isHost ? (
           <button
             className="key-btn key-primary key-full"
-            disabled={state.players.length < 2}
+            disabled={onlinePlayers.length < 2}
             onClick={onStartGame}
           >
-            {state.players.length < 2
-              ? "NEED 2+ PLAYERS (OR ADD CPU)"
-              : "START MATCH"}
+            {onlinePlayers.length < 2
+              ? "NEED 2+ ONLINE PLAYERS (OR ADD CPU)"
+              : `START MATCH (${onlinePlayers.length}P)`}
           </button>
         ) : (
           <div className="wait-strip">WAITING FOR HOST SIGNAL...</div>

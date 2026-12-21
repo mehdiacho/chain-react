@@ -7,6 +7,7 @@ import {
   type MoveEvent,
   type Player,
   type RoomState,
+  type RtcSignalPayload,
   type ServerMessage,
 } from "../shared/types";
 
@@ -22,9 +23,21 @@ interface SocketAttachment {
 
 const MAX_PLAYERS = 4;
 const MAX_WS_PAYLOAD_BYTES = 512 * 1024;
+const OFFLINE_TURN_GRACE_MS = 15_000;
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+function isValidRtcSignal(v: unknown): v is RtcSignalPayload {
+  if (!isPlainObject(v) || typeof v.kind !== "string") return false;
+  if (v.kind === "offer" || v.kind === "answer") {
+    return typeof v.sdp === "string" && v.sdp.length < 32_000;
+  }
+  if (v.kind === "ice") {
+    return isPlainObject(v.candidate);
+  }
+  return false;
 }
 
 export class GameRoom extends DurableObject<Env> {
@@ -96,6 +109,7 @@ export class GameRoom extends DurableObject<Env> {
         turnNumber: 1,
         board: createEmptyBoard(preset.rows, preset.cols),
         winnerId: null,
+        turnSkipAt: null,
       };
     }
     return this.state;
@@ -119,7 +133,6 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   async fetch(request: Request): Promise<Response> {
-    // Check Upgrade header (case-insensitive per RFC 6455) BEFORE allocating state
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
       return new Response("Expected WebSocket upgrade", { status: 426 });
     }
@@ -171,7 +184,7 @@ export class GameRoom extends DurableObject<Env> {
           return;
         }
         const state = this.ensureState();
-        this.handleJoin(ws, state, parsed.sessionId, parsed.name);
+        await this.handleJoin(ws, state, parsed.sessionId, parsed.name);
         break;
       }
       case "set_grid": {
@@ -192,6 +205,15 @@ export class GameRoom extends DurableObject<Env> {
       case "remove_bot": {
         if (!this.state || typeof parsed.playerId !== "string") return;
         this.handleRemoveBot(ws, this.state, attachment.playerId, parsed.playerId);
+        break;
+      }
+      case "remove_player": {
+        if (!this.state || typeof parsed.playerId !== "string") return;
+        this.handleRemoveOfflinePlayer(
+          this.state,
+          attachment.playerId,
+          parsed.playerId
+        );
         break;
       }
       case "start_game": {
@@ -219,9 +241,43 @@ export class GameRoom extends DurableObject<Env> {
         );
         break;
       }
+      case "skip_offline_turn": {
+        if (!this.state) return;
+        await this.handleSkipOfflineTurn(this.state, attachment.playerId);
+        break;
+      }
       case "restart_game": {
         if (!this.state) return;
         await this.handleRestart(ws, this.state, attachment.playerId);
+        break;
+      }
+      case "voice_state": {
+        if (
+          !this.state ||
+          !attachment.playerId ||
+          typeof parsed.joined !== "boolean" ||
+          typeof parsed.muted !== "boolean"
+        ) {
+          return;
+        }
+        this.handleVoiceState(
+          this.state,
+          attachment.playerId,
+          parsed.joined,
+          parsed.muted
+        );
+        break;
+      }
+      case "rtc_signal": {
+        if (
+          !this.state ||
+          !attachment.playerId ||
+          typeof parsed.to !== "string" ||
+          !isValidRtcSignal(parsed.signal)
+        ) {
+          return;
+        }
+        this.handleRtcSignal(attachment.playerId, parsed.to, parsed.signal);
         break;
       }
       default:
@@ -230,11 +286,11 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   async webSocketClose(ws: WebSocket): Promise<void> {
-    this.handleDisconnect(ws);
+    await this.handleDisconnect(ws);
   }
 
   async webSocketError(ws: WebSocket): Promise<void> {
-    this.handleDisconnect(ws);
+    await this.handleDisconnect(ws);
   }
 
   async alarm(): Promise<void> {
@@ -242,20 +298,28 @@ export class GameRoom extends DurableObject<Env> {
     if (!state || state.phase !== "playing") return;
 
     const current = state.players[state.currentTurnIndex];
-    if (!current || !current.isBot || current.eliminated) return;
+    if (!current || current.eliminated) return;
 
-    const choice = chooseBotMove(state, current.id);
-    if (!choice) return;
+    // 1. CPU bot move
+    if (current.isBot) {
+      const choice = chooseBotMove(state, current.id);
+      if (!choice) return;
+      await this.executeMove(state, current.id, choice.row, choice.col);
+      return;
+    }
 
-    await this.executeMove(state, current.id, choice.row, choice.col);
+    // 2. Offline player turn auto-skip after grace period
+    if (!current.connected && state.turnSkipAt && Date.now() >= state.turnSkipAt - 200) {
+      await this.advancePastOfflinePlayer(state);
+    }
   }
 
-  private handleJoin(
+  private async handleJoin(
     ws: WebSocket,
     state: RoomState,
     rawSessionId: string,
     rawName: string
-  ): void {
+  ): Promise<void> {
     const sessionId = rawSessionId.trim().slice(0, 64);
     const cleanName = rawName.trim().slice(0, 18) || "Player";
     if (!sessionId) {
@@ -263,7 +327,6 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
 
-    // Reconnect using server-only sessionId -> public playerId mapping (never matches bots)
     const mappedPlayerId = this.sessionToPlayerId[sessionId];
     const existing = mappedPlayerId
       ? state.players.find((p) => p.id === mappedPlayerId && !p.isBot)
@@ -274,7 +337,6 @@ export class GameRoom extends DurableObject<Env> {
       if (cleanName && state.phase === "lobby") {
         existing.name = cleanName;
       }
-      // Reclaim host if no connected human host exists in lobby
       if (
         state.phase === "lobby" &&
         !state.players.some((p) => p.isHost && !p.isBot && p.connected)
@@ -282,6 +344,17 @@ export class GameRoom extends DurableObject<Env> {
         for (const p of state.players) p.isHost = false;
         existing.isHost = true;
       }
+
+      // If this player reconnected during their own offline grace timer, cancel skip!
+      if (
+        state.phase === "playing" &&
+        state.players[state.currentTurnIndex]?.id === existing.id &&
+        state.turnSkipAt
+      ) {
+        state.turnSkipAt = null;
+        await this.ctx.storage.deleteAlarm();
+      }
+
       ws.serializeAttachment({ playerId: existing.id } satisfies SocketAttachment);
       this.saveState();
       this.send(ws, { type: "welcome", playerId: existing.id, state });
@@ -289,8 +362,17 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
 
-    // New player joining in lobby
-    if (state.phase === "lobby" && state.players.length < MAX_PLAYERS) {
+    // Count active (online + bot) seats in lobby; allow joining if < MAX_PLAYERS
+    const activeCount = state.players.filter((p) => p.connected || p.isBot).length;
+    if (state.phase === "lobby" && activeCount < MAX_PLAYERS) {
+      // If offline players are occupying color slots beyond MAX_PLAYERS, prune oldest offline seat
+      if (state.players.length >= MAX_PLAYERS) {
+        const offIdx = state.players.findIndex((p) => !p.connected && !p.isBot);
+        if (offIdx !== -1) {
+          state.players.splice(offIdx, 1);
+        }
+      }
+
       const usedColors = new Set(state.players.map((p) => p.color));
       const color =
         PLAYER_COLORS.find((c) => !usedColors.has(c)) ?? PLAYER_COLORS[0];
@@ -313,6 +395,8 @@ export class GameRoom extends DurableObject<Env> {
         eliminated: false,
         turnsTaken: 0,
         orbCount: 0,
+        voiceJoined: false,
+        voiceMuted: false,
       };
       this.sessionToPlayerId[sessionId] = publicPlayerId;
       state.players.push(newPlayer);
@@ -323,13 +407,13 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
 
-    // Spectator fallback (room full or game already in progress)
+    // Spectator fallback
     const spectatorId = `spectator-${crypto.randomUUID().slice(0, 8)}`;
     ws.serializeAttachment({ playerId: spectatorId } satisfies SocketAttachment);
     this.send(ws, { type: "welcome", playerId: spectatorId, state });
   }
 
-  private handleDisconnect(ws: WebSocket): void {
+  private async handleDisconnect(ws: WebSocket): Promise<void> {
     const state = this.state;
     if (!state) return;
     const attachment = ws.deserializeAttachment() as SocketAttachment | null;
@@ -338,7 +422,6 @@ export class GameRoom extends DurableObject<Env> {
     const player = state.players.find((p) => p.id === attachment.playerId);
     if (!player) return;
 
-    // Check if another socket is still open for this same player
     const remaining = this.ctx.getWebSockets().filter((other) => {
       if (other === ws) return false;
       const att = other.deserializeAttachment() as SocketAttachment | null;
@@ -347,9 +430,11 @@ export class GameRoom extends DurableObject<Env> {
 
     if (remaining.length === 0) {
       player.connected = false;
+      player.voiceJoined = false;
+      player.voiceMuted = false;
 
-      // Prevent lobby deadlock: transfer host to next connected human player
-      if (state.phase === "lobby" && player.isHost) {
+      // Transfer host to next connected human player
+      if (player.isHost) {
         const nextHost = state.players.find(
           (p) => p.id !== player.id && !p.isBot && p.connected
         );
@@ -357,6 +442,14 @@ export class GameRoom extends DurableObject<Env> {
           player.isHost = false;
           nextHost.isHost = true;
         }
+      }
+
+      // If it is currently this disconnected player's turn in an active match, start grace timer
+      if (
+        state.phase === "playing" &&
+        state.players[state.currentTurnIndex]?.id === player.id
+      ) {
+        await this.scheduleOfflineTurnSkip(state);
       }
 
       this.saveState();
@@ -395,9 +488,14 @@ export class GameRoom extends DurableObject<Env> {
     playerId: string | null
   ): void {
     if (state.phase !== "lobby" || !this.isHost(state, playerId)) return;
-    if (state.players.length >= MAX_PLAYERS) {
-      this.send(ws, { type: "error", message: "Room is full (max 4 players)" });
+    const activeCount = state.players.filter((p) => p.connected || p.isBot).length;
+    if (activeCount >= MAX_PLAYERS) {
+      this.send(ws, { type: "error", message: "Room is full (max 4 active players)" });
       return;
+    }
+    if (state.players.length >= MAX_PLAYERS) {
+      const offIdx = state.players.findIndex((p) => !p.connected && !p.isBot);
+      if (offIdx !== -1) state.players.splice(offIdx, 1);
     }
 
     const usedColors = new Set(state.players.map((p) => p.color));
@@ -415,6 +513,8 @@ export class GameRoom extends DurableObject<Env> {
       eliminated: false,
       turnsTaken: 0,
       orbCount: 0,
+      voiceJoined: false,
+      voiceMuted: false,
     });
 
     this.saveState();
@@ -435,24 +535,43 @@ export class GameRoom extends DurableObject<Env> {
     this.broadcast({ type: "state", state });
   }
 
+  private handleRemoveOfflinePlayer(
+    state: RoomState,
+    hostId: string | null,
+    targetId: string
+  ): void {
+    if (state.phase !== "lobby" || !this.isHost(state, hostId)) return;
+    const idx = state.players.findIndex(
+      (p) => p.id === targetId && !p.connected && !p.isBot
+    );
+    if (idx === -1) return;
+    state.players.splice(idx, 1);
+    this.saveState();
+    this.broadcast({ type: "state", state });
+  }
+
   private async handleStartGame(
     ws: WebSocket,
     state: RoomState,
     playerId: string | null
   ): Promise<void> {
     if (state.phase !== "lobby" || !this.isHost(state, playerId)) return;
-    if (state.players.length < 2) {
+    const readyPlayers = state.players.filter((p) => p.connected || p.isBot);
+    if (readyPlayers.length < 2) {
       this.send(ws, {
         type: "error",
-        message: "Need at least 2 players (or add a CPU bot) to start",
+        message: "Need at least 2 online players (or add a CPU bot) to start",
       });
       return;
     }
 
+    // Only online/bot players enter the active match so offline lobby seats don't block turns
+    state.players = readyPlayers;
     state.phase = "playing";
     state.currentTurnIndex = 0;
     state.turnNumber = 1;
     state.winnerId = null;
+    state.turnSkipAt = null;
     state.board = createEmptyBoard(state.rows, state.cols);
     for (const p of state.players) {
       p.eliminated = false;
@@ -462,7 +581,7 @@ export class GameRoom extends DurableObject<Env> {
 
     this.saveState();
     this.broadcast({ type: "state", state });
-    await this.maybeScheduleBotTurn(state, 650);
+    await this.maybeScheduleNextAction(state, 650);
   }
 
   private async handleRestart(
@@ -471,11 +590,11 @@ export class GameRoom extends DurableObject<Env> {
     playerId: string | null
   ): Promise<void> {
     if (!this.isHost(state, playerId)) return;
-    // Mutate and persist synchronously BEFORE awaiting deleteAlarm() to prevent alarm races
     state.phase = "lobby";
     state.currentTurnIndex = 0;
     state.turnNumber = 1;
     state.winnerId = null;
+    state.turnSkipAt = null;
     state.board = createEmptyBoard(state.rows, state.cols);
     for (const p of state.players) {
       p.eliminated = false;
@@ -501,6 +620,39 @@ export class GameRoom extends DurableObject<Env> {
     await this.executeMove(state, playerId, row, col);
   }
 
+  private async handleSkipOfflineTurn(
+    state: RoomState,
+    playerId: string | null
+  ): Promise<void> {
+    if (state.phase !== "playing" || !this.isHost(state, playerId)) return;
+    const current = state.players[state.currentTurnIndex];
+    if (!current || current.connected || current.isBot) return;
+    await this.advancePastOfflinePlayer(state);
+  }
+
+  private async advancePastOfflinePlayer(state: RoomState): Promise<void> {
+    const n = state.players.length;
+    let nextIdx = -1;
+    for (let step = 1; step < n; step++) {
+      const idx = (state.currentTurnIndex + step) % n;
+      const cand = state.players[idx];
+      if (!cand.eliminated && (cand.connected || cand.isBot)) {
+        nextIdx = idx;
+        break;
+      }
+    }
+
+    state.turnSkipAt = null;
+    if (nextIdx !== -1) {
+      state.currentTurnIndex = nextIdx;
+      state.turnNumber += 1;
+    }
+    this.saveState();
+    await this.ctx.storage.deleteAlarm();
+    this.broadcast({ type: "state", state });
+    await this.maybeScheduleNextAction(state, 500);
+  }
+
   private async executeMove(
     state: RoomState,
     playerId: string,
@@ -516,8 +668,21 @@ export class GameRoom extends DurableObject<Env> {
     state.turnNumber += 1;
     state.winnerId = result.winnerId;
     state.phase = result.phase;
+    state.turnSkipAt = null;
     this.moveCounter += 1;
 
+    const animationMs = 550 + result.waves.length * 240;
+    const nextPlayer = state.players[state.currentTurnIndex];
+    if (
+      state.phase === "playing" &&
+      nextPlayer &&
+      !nextPlayer.isBot &&
+      !nextPlayer.connected
+    ) {
+      await this.scheduleOfflineTurnSkip(state);
+    }
+
+    this.saveState();
     const moveEvent: MoveEvent = {
       moveId: this.moveCounter,
       playerId,
@@ -529,22 +694,79 @@ export class GameRoom extends DurableObject<Env> {
       eliminatedPlayerIds: result.eliminatedPlayerIds,
       winnerId: result.winnerId,
     };
-
-    this.saveState();
     this.broadcastMoveOrState(moveEvent, state);
 
-    const animationMs = 550 + result.waves.length * 240;
-    await this.maybeScheduleBotTurn(state, Math.min(animationMs, 3500));
+    if (state.phase === "playing" && nextPlayer?.isBot) {
+      await this.maybeScheduleNextAction(state, Math.min(animationMs, 3500));
+    }
   }
 
-  private async maybeScheduleBotTurn(
+  private async scheduleOfflineTurnSkip(state: RoomState): Promise<void> {
+    const anyOtherOnline = state.players.some(
+      (p, idx) =>
+        idx !== state.currentTurnIndex &&
+        !p.eliminated &&
+        (p.connected || p.isBot)
+    );
+    if (!anyOtherOnline) {
+      state.turnSkipAt = null;
+      return;
+    }
+    state.turnSkipAt = Date.now() + OFFLINE_TURN_GRACE_MS;
+    await this.ctx.storage.setAlarm(state.turnSkipAt);
+  }
+
+  private async maybeScheduleNextAction(
     state: RoomState,
-    delayMs: number
+    botDelayMs: number
   ): Promise<void> {
     if (state.phase !== "playing") return;
     const next = state.players[state.currentTurnIndex];
-    if (next && next.isBot && !next.eliminated) {
-      await this.ctx.storage.setAlarm(Date.now() + delayMs);
+    if (!next || next.eliminated) return;
+    if (next.isBot) {
+      await this.ctx.storage.setAlarm(Date.now() + botDelayMs);
+    } else if (!next.connected) {
+      await this.scheduleOfflineTurnSkip(state);
+      this.saveState();
+      this.broadcast({ type: "state", state });
+    }
+  }
+
+  private handleVoiceState(
+    state: RoomState,
+    playerId: string,
+    joined: boolean,
+    muted: boolean
+  ): void {
+    const player = state.players.find((p) => p.id === playerId && !p.isBot);
+    if (!player) return;
+    player.voiceJoined = joined;
+    player.voiceMuted = joined ? muted : false;
+    this.saveState();
+    this.broadcast({ type: "state", state });
+  }
+
+  private handleRtcSignal(
+    fromId: string,
+    toId: string,
+    signal: RtcSignalPayload
+  ): void {
+    if (fromId === toId) return;
+    const payload = JSON.stringify({
+      type: "rtc_signal",
+      from: fromId,
+      signal,
+    } satisfies ServerMessage);
+
+    for (const socket of this.ctx.getWebSockets()) {
+      const att = socket.deserializeAttachment() as SocketAttachment | null;
+      if (att?.playerId === toId) {
+        try {
+          socket.send(payload);
+        } catch {
+          // Ignore closed socket
+        }
+      }
     }
   }
 
@@ -563,7 +785,6 @@ export class GameRoom extends DurableObject<Env> {
       state,
     } satisfies ServerMessage);
 
-    // Guard against Cloudflare's 1 MiB WebSocket message cap on extreme cascades
     const payload =
       movePayload.length > MAX_WS_PAYLOAD_BYTES
         ? JSON.stringify({ type: "state", state } satisfies ServerMessage)

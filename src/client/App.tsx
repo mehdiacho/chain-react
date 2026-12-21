@@ -18,6 +18,7 @@ import {
 import { soundEngine } from "./audio";
 import { BoardCanvas } from "./components/BoardCanvas";
 import { HomeScreen, RoomLobby, type HotSeatSeat } from "./components/Lobby";
+import { VoiceManager } from "./voice";
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -97,8 +98,17 @@ export function App() {
   );
   const [mixerOpen, setMixerOpen] = useState(false);
   const [animating, setAnimating] = useState(false);
+  const [homeMode, setHomeMode] = useState<"online" | "hotseat">(() =>
+    getRoomCodeFromUrl() ? "online" : "hotseat"
+  );
+  const [voiceJoined, setVoiceJoined] = useState(false);
+  const [voiceMuted, setVoiceMuted] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [speakingIds, setSpeakingIds] = useState<Set<string>>(() => new Set());
+  const [nowTick, setNowTick] = useState(() => Date.now());
 
   const wsRef = useRef<WebSocket | null>(null);
+  const voiceRef = useRef<VoiceManager | null>(null);
   const sessionIdRef = useRef<string>(getOrCreateSessionId());
   const localMoveCounterRef = useRef<number>(0);
   const stateRef = useRef<RoomState | null>(state);
@@ -114,6 +124,72 @@ export function App() {
       ws.send(JSON.stringify(msg));
     }
   }, []);
+
+  // Initialize WebRTC VoiceManager once
+  useEffect(() => {
+    const vm = new VoiceManager(
+      (to, signal) => sendMessage({ type: "rtc_signal", to, signal }),
+      (ids) => setSpeakingIds(ids)
+    );
+    voiceRef.current = vm;
+    return () => {
+      vm.leave();
+      voiceRef.current = null;
+    };
+  }, [sendMessage]);
+
+  // Keep WebRTC peers in sync with players who have voiceJoined === true
+  useEffect(() => {
+    const vm = voiceRef.current;
+    if (!vm || !voiceJoined || !myPlayerId || !state) return;
+    const voicePeers = state.players
+      .filter((p) => p.voiceJoined && p.connected && !p.isBot)
+      .map((p) => p.id);
+    vm.syncPeers(myPlayerId, voicePeers);
+  }, [voiceJoined, myPlayerId, state]);
+
+  // 1-second tick for offline-turn auto-skip countdown display
+  useEffect(() => {
+    if (!state?.turnSkipAt) return;
+    setNowTick(Date.now());
+    const id = window.setInterval(() => setNowTick(Date.now()), 500);
+    return () => window.clearInterval(id);
+  }, [state?.turnSkipAt]);
+
+  const handleToggleVoice = async () => {
+    const vm = voiceRef.current;
+    if (!vm || !myPlayerId || !state) return;
+    setVoiceError(null);
+    if (voiceJoined) {
+      vm.leave();
+      setVoiceJoined(false);
+      setVoiceMuted(false);
+      sendMessage({ type: "voice_state", joined: false, muted: false });
+      return;
+    }
+    try {
+      const voicePeers = state.players
+        .filter((p) => p.voiceJoined && p.connected && !p.isBot)
+        .map((p) => p.id);
+      await vm.join(myPlayerId, voicePeers);
+      setVoiceJoined(true);
+      setVoiceMuted(false);
+      sendMessage({ type: "voice_state", joined: true, muted: false });
+    } catch (err) {
+      setVoiceError(
+        err instanceof Error ? err.message : "Could not access microphone"
+      );
+    }
+  };
+
+  const handleToggleMute = () => {
+    const vm = voiceRef.current;
+    if (!vm || !voiceJoined) return;
+    const next = !voiceMuted;
+    vm.setMuted(next);
+    setVoiceMuted(next);
+    sendMessage({ type: "voice_state", joined: true, muted: next });
+  };
 
   const connectToRoom = useCallback((rawCode: string, name: string) => {
     const code = rawCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -184,6 +260,8 @@ export function App() {
           } else if (msg.type === "move_result") {
             setState(msg.state);
             setLastMove(msg.move);
+          } else if (msg.type === "rtc_signal") {
+            void voiceRef.current?.handleSignal(msg.from, msg.signal);
           } else if (msg.type === "error") {
             setError(msg.message);
           }
@@ -341,6 +419,15 @@ export function App() {
   };
 
   const handleLeave = () => {
+    if (sessionMode === "online") {
+      setHomeMode("online");
+    } else if (sessionMode === "hotseat") {
+      setHomeMode("hotseat");
+    }
+    voiceRef.current?.leave();
+    setVoiceJoined(false);
+    setVoiceMuted(false);
+    setVoiceError(null);
     wsRef.current?.close();
     wsRef.current = null;
     setSessionMode("none");
@@ -450,6 +537,26 @@ export function App() {
               HOT SEAT
             </span>
           )}
+          {sessionMode === "online" && state && isPlaying && (
+            <>
+              {voiceJoined && (
+                <button
+                  className={`hw-toggle ${voiceMuted ? "" : "on"}`}
+                  onClick={handleToggleMute}
+                  title="Mute / Unmute microphone"
+                >
+                  {voiceMuted ? "MUTED" : "MIC ON"}
+                </button>
+              )}
+              <button
+                className={`hw-toggle ${voiceJoined ? "on" : ""}`}
+                onClick={handleToggleVoice}
+                title="Join / Leave voice chat"
+              >
+                {voiceJoined ? "VOICE OFF" : "VOICE"}
+              </button>
+            </>
+          )}
           <button
             className={`hw-toggle ${mixerOpen ? "on" : ""}`}
             onClick={() => {
@@ -545,6 +652,7 @@ export function App() {
           <HomeScreen
             initialName={playerName}
             initialCode={roomCode ?? ""}
+            initialMode={homeMode}
             loading={loading}
             error={error}
             onCreateRoom={handleCreateRoom}
@@ -556,12 +664,21 @@ export function App() {
             state={state}
             myPlayerId={myPlayerId}
             error={error}
+            voiceJoined={voiceJoined}
+            voiceMuted={voiceMuted}
+            voiceError={voiceError}
+            speakingIds={speakingIds}
+            onToggleVoice={handleToggleVoice}
+            onToggleMute={handleToggleMute}
             onSetGrid={(gridPreset: GridPresetId) =>
               sendMessage({ type: "set_grid", gridPreset })
             }
             onAddBot={() => sendMessage({ type: "add_bot" })}
             onRemoveBot={(playerId: string) =>
               sendMessage({ type: "remove_bot", playerId })
+            }
+            onRemoveOfflinePlayer={(playerId: string) =>
+              sendMessage({ type: "remove_player", playerId })
             }
             onStartGame={() => sendMessage({ type: "start_game" })}
             onLeave={handleLeave}
@@ -635,17 +752,45 @@ export function App() {
               </div>
             </div>
 
+            {/* Offline active-player turn skip banner */}
+            {sessionMode === "online" &&
+              state.phase === "playing" &&
+              activePlayer &&
+              !activePlayer.connected &&
+              !activePlayer.isBot && (
+                <div className="offline-turn-banner">
+                  <span>
+                    {activePlayer.name} IS OFFLINE
+                    {state.turnSkipAt
+                      ? ` · AUTO-SKIP IN ${Math.max(
+                          0,
+                          Math.ceil((state.turnSkipAt - nowTick) / 1000)
+                        )}S`
+                      : ""}
+                  </span>
+                  {me?.isHost && (
+                    <button
+                      className="key-btn key-xs"
+                      onClick={() => sendMessage({ type: "skip_offline_turn" })}
+                    >
+                      SKIP NOW
+                    </button>
+                  )}
+                </div>
+              )}
+
             {/* Compact horizontal scoreboard */}
             <div className="meter-strip">
               {state.players.map((p, idx) => {
                 const pal = COLOR_PALETTE[p.color];
                 const isTurn =
                   state.phase === "playing" && idx === state.currentTurnIndex;
+                const isSpeaking = speakingIds.has(p.id);
                 return (
                   <div
                     key={p.id}
                     className={`meter-cell ${isTurn ? "active" : ""} ${
-                      p.eliminated ? "out" : ""
+                      p.eliminated || (!p.connected && !p.isBot) ? "out" : ""
                     }`}
                     style={
                       isTurn
@@ -657,10 +802,13 @@ export function App() {
                     }
                   >
                     <span
-                      className="enamel-pip sm"
+                      className={`enamel-pip sm ${isSpeaking ? "speaking" : ""}`}
                       style={{ background: pal.primary }}
                     />
-                    <span className="meter-name">{p.name}</span>
+                    <span className="meter-name">
+                      {p.name}
+                      {!p.connected && !p.isBot ? " (OFF)" : ""}
+                    </span>
                     <span className="meter-val">
                       {p.eliminated ? "OUT" : String(p.orbCount).padStart(2, "0")}
                     </span>
