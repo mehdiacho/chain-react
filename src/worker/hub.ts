@@ -404,9 +404,10 @@ export function renderGamesHubHtml(): string {
   <body>
     <div class="stage" id="stage">
       <!-- Cross-fading full-bleed backdrops -->
-      <div class="backdrop active" id="bg-0" style="background-image:url('/art/hub-redline.jpg')"></div>
-      <div class="backdrop" id="bg-1" style="background-image:url('/art/hub-chain-react.jpg')"></div>
-      <div class="backdrop" id="bg-2" style="background-image:url('/art/hub-adventure.jpg')"></div>
+      <div class="backdrop active" id="bg-0" style="background-image:url('/art/hub-shunt.svg')"></div>
+      <div class="backdrop" id="bg-1" style="background-image:url('/art/hub-redline.jpg')"></div>
+      <div class="backdrop" id="bg-2" style="background-image:url('/art/hub-chain-react.jpg')"></div>
+      <div class="backdrop" id="bg-3" style="background-image:url('/art/hub-adventure.jpg')"></div>
       <div class="scrim"></div>
 
       <header class="topbar">
@@ -452,6 +453,22 @@ export function renderGamesHubHtml(): string {
     <script>
       const GAMES = [
         {
+          id: "shunt",
+          title: "SHUNT",
+          titleClass: "font-redline",
+          tileFont: "'Barlow Condensed', sans-serif",
+          tileStyle: "italic",
+          tier: "TIER 02 · 3D COMBAT RACING",
+          status: "PLAYABLE NOW",
+          playable: true,
+          href: "/shunt/",
+          accent: "#ff2d55",
+          image: "/art/hub-shunt.svg",
+          desc: "Full 3D neon street combat racer inspired by Blur. Stack 3 power-ups—Shunt, Nitro, Barge, Bolt, Mine, Shield, Repair, and Shock—fire forward or backward, and battle in 3D split-screen or 8-player online rooms.",
+          specs: "3D THREE.JS · 8 POWER-UPS · 2P SPLIT-SCREEN · 8P ONLINE",
+          tileSub: "3D COMBAT · 1–8P"
+        },
+        {
           id: "redline",
           title: "REDLINE",
           titleClass: "font-redline",
@@ -495,9 +512,9 @@ export function renderGamesHubHtml(): string {
           href: "/lanternkeep/",
           accent: "#10b981",
           image: "/art/hub-adventure.jpg",
-          desc: "Five twilight ruin chambers of carved murals, pressure seals, crystal light beams, and asymmetric chasm puzzles. Play solo by swapping explorers, local 2P, or online with built-in voice chat.",
-          specs: "SOLO SWAP · LOCAL 2P · ONLINE CO-OP + VOICE",
-          tileSub: "ADVENTURE · 1–2P"
+          desc: "Five 16-bit twilight ruin chambers built for two explorers—wired pressure seals, crystal light beams, Shadow Wisps, and an asymmetric chasm puzzle with built-in voice chat.",
+          specs: "16-BIT 2P CO-OP · LOCAL 2P · ONLINE + VOICE",
+          tileSub: "CO-OP ADVENTURE · 2P"
         }
       ];
 

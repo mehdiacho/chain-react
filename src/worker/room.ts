@@ -16,6 +16,7 @@ export interface Env {
   ASSETS: Fetcher;
   REDLINE?: Fetcher;
   LANTERNKEEP?: Fetcher;
+  SHUNT?: Fetcher;
 }
 
 interface SocketAttachment {

@@ -13,7 +13,7 @@
     "directory": "./dist/client",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/", "/chain-react", "/chain-react/*", "/redline", "/redline/*", "/lanternkeep", "/lanternkeep/*", "/api/*"]
+    "run_worker_first": ["/", "/chain-react", "/chain-react/*", "/redline", "/redline/*", "/lanternkeep", "/lanternkeep/*", "/shunt", "/shunt/*", "/api/*"]
   },
   "services": [
     {
@@ -23,6 +23,10 @@
     {
       "binding": "LANTERNKEEP",
       "service": "lanternkeep"
+    },
+    {
+      "binding": "SHUNT",
+      "service": "shunt"
     }
   ],
   "durable_objects": {

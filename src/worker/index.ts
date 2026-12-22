@@ -43,6 +43,14 @@ export default {
       return env.LANTERNKEEP.fetch(request);
     }
 
+    // Forward /shunt and /shunt/* (including WebSockets) to the standalone shunt Worker
+    if (
+      (url.pathname === "/shunt" || url.pathname.startsWith("/shunt/")) &&
+      env.SHUNT
+    ) {
+      return env.SHUNT.fetch(request);
+    }
+
     // Serve the Games Hub landing page at /
     if (url.pathname === "/") {
       return new Response(renderGamesHubHtml(), {
