@@ -13,12 +13,16 @@
     "directory": "./dist/client",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/", "/chain-react", "/chain-react/*", "/redline", "/redline/*", "/api/*"]
+    "run_worker_first": ["/", "/chain-react", "/chain-react/*", "/redline", "/redline/*", "/lanternkeep", "/lanternkeep/*", "/api/*"]
   },
   "services": [
     {
       "binding": "REDLINE",
       "service": "redline"
+    },
+    {
+      "binding": "LANTERNKEEP",
+      "service": "lanternkeep"
     }
   ],
   "durable_objects": {

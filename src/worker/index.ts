@@ -34,6 +34,15 @@ export default {
       return env.REDLINE.fetch(request);
     }
 
+    // Forward /lanternkeep and /lanternkeep/* (including WebSockets) to the standalone lanternkeep Worker
+    if (
+      (url.pathname === "/lanternkeep" ||
+        url.pathname.startsWith("/lanternkeep/")) &&
+      env.LANTERNKEEP
+    ) {
+      return env.LANTERNKEEP.fetch(request);
+    }
+
     // Serve the Games Hub landing page at /
     if (url.pathname === "/") {
       return new Response(renderGamesHubHtml(), {

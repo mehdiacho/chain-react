@@ -481,20 +481,20 @@ export function renderGamesHubHtml(): string {
           tileSub: "STRATEGY · 2–4P"
         },
         {
-          id: "adventure",
-          title: "Short Adventure",
+          id: "lanternkeep",
+          title: "LANTERNKEEP",
           titleClass: "font-adv",
           tileFont: "'Fraunces', Georgia, serif",
           tileStyle: "normal",
           tier: "TIER 01 · ADVENTURE",
-          status: "COMING SOON",
-          playable: false,
-          href: "#",
+          status: "PLAYABLE NOW",
+          playable: true,
+          href: "/lanternkeep/",
           accent: "#10b981",
           image: "/art/hub-adventure.jpg",
-          desc: "A cozy top-down 2D puzzle adventure. Explore interconnected ruins, flip switches, gather keys, and solve rooms solo or in 2-player co-op.",
-          specs: "1–2P · CO-OP PUZZLE · IN DEVELOPMENT",
-          tileSub: "ADVENTURE · SOON"
+          desc: "Five twilight ruin chambers of carved murals, pressure seals, crystal light beams, and asymmetric chasm puzzles. Play solo by swapping explorers, local 2P, or online with built-in voice chat.",
+          specs: "SOLO SWAP · LOCAL 2P · ONLINE CO-OP + VOICE",
+          tileSub: "ADVENTURE · 1–2P"
         }
       ];
 
