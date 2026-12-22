@@ -274,7 +274,8 @@ export function renderGamesHubHtml(): string {
 
       .dock {
         display: flex;
-        gap: 16px;
+        align-items: flex-end;
+        gap: 22px;
         overflow-x: auto;
         padding: 8px 4px;
         scrollbar-width: none;
@@ -282,6 +283,72 @@ export function renderGamesHubHtml(): string {
 
       .dock::-webkit-scrollbar {
         display: none;
+      }
+
+      .tier-group {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+
+      .tier-group-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.66rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        color: rgba(255, 255, 255, 0.52);
+        padding-left: 2px;
+      }
+
+      .tier-group-head.tier-2 {
+        color: #ff6b81;
+      }
+
+      .tier-group-head::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: rgba(255, 255, 255, 0.12);
+      }
+
+      .tier-group-tiles {
+        display: flex;
+        gap: 16px;
+      }
+
+      .tier-divider {
+        width: 1px;
+        align-self: stretch;
+        margin: 22px 2px 6px;
+        background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+        flex-shrink: 0;
+      }
+
+      .tile-tier-pill {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        z-index: 2;
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 0.6rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        padding: 3px 7px;
+        border-radius: 5px;
+        background: rgba(5, 7, 19, 0.78);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        color: #fff;
+        backdrop-filter: blur(6px);
+      }
+
+      .tile-tier-pill.t2 {
+        border-color: rgba(255, 45, 85, 0.65);
+        color: #ff6b81;
+        box-shadow: 0 0 12px rgba(255, 45, 85, 0.3);
       }
 
       .tile {
@@ -454,6 +521,9 @@ export function renderGamesHubHtml(): string {
       const GAMES = [
         {
           id: "shunt",
+          tierGroup: "tier-2",
+          tierGroupLabel: "TIER 02 · 3D BROWSER",
+          tierBadge: "3D · T2",
           title: "SHUNT",
           titleClass: "font-redline",
           tileFont: "'Barlow Condensed', sans-serif",
@@ -470,6 +540,9 @@ export function renderGamesHubHtml(): string {
         },
         {
           id: "redline",
+          tierGroup: "tier-1",
+          tierGroupLabel: "TIER 01 · 2D ARCADE",
+          tierBadge: "2D · T1",
           title: "REDLINE",
           titleClass: "font-redline",
           tileFont: "'Barlow Condensed', sans-serif",
@@ -486,6 +559,9 @@ export function renderGamesHubHtml(): string {
         },
         {
           id: "chain-react",
+          tierGroup: "tier-1",
+          tierGroupLabel: "TIER 01 · 2D ARCADE",
+          tierBadge: "2D · T1",
           title: "CHAIN REACT",
           titleClass: "font-cr",
           tileFont: "'Space Grotesk', sans-serif",
@@ -502,6 +578,9 @@ export function renderGamesHubHtml(): string {
         },
         {
           id: "lanternkeep",
+          tierGroup: "tier-1",
+          tierGroupLabel: "TIER 01 · 2D ARCADE",
+          tierBadge: "2D · T1",
           title: "LANTERNKEEP",
           titleClass: "font-adv",
           tileFont: "'Fraunces', Georgia, serif",
@@ -518,7 +597,7 @@ export function renderGamesHubHtml(): string {
         }
       ];
 
-      let selected = 0;
+      let selected = -1;
       let gamepadMode = false;
 
       const dock = document.getElementById("dock");
@@ -533,29 +612,62 @@ export function renderGamesHubHtml(): string {
       const padBadge = document.getElementById("pad-badge");
       const prompts = document.getElementById("prompts");
 
-      // Build bottom launcher tiles
+      // Build bottom launcher tiles grouped cleanly by Tier
+      const tierBuckets = [];
       GAMES.forEach((g, idx) => {
-        const btn = document.createElement("button");
-        btn.className = "tile" + (idx === 0 ? " selected" : "");
-        btn.style.backgroundImage = "url('" + g.image + "')";
-        btn.style.setProperty("--tile-accent", g.accent);
-        btn.innerHTML =
-          '<div class="tile-label">' +
-            '<div>' +
-              '<div class="tile-title" style="font-family:' + g.tileFont + ';font-style:' + g.tileStyle + '">' + g.title + '</div>' +
-              '<div class="tile-sub">' + g.tileSub + '</div>' +
-            '</div>' +
-            '<span class="tile-dot' + (g.playable ? '' : ' soon') + '"></span>' +
-          '</div>';
-        btn.addEventListener("mouseenter", () => selectGame(idx));
-        btn.addEventListener("click", () => {
-          if (selected === idx && g.playable) {
-            window.location.href = g.href;
-          } else {
-            selectGame(idx);
-          }
+        let bucket = tierBuckets.find((b) => b.key === g.tierGroup);
+        if (!bucket) {
+          bucket = { key: g.tierGroup, label: g.tierGroupLabel, items: [] };
+          tierBuckets.push(bucket);
+        }
+        bucket.items.push({ g, idx });
+      });
+
+      tierBuckets.forEach((bucket, bIdx) => {
+        if (bIdx > 0) {
+          const div = document.createElement("div");
+          div.className = "tier-divider";
+          dock.appendChild(div);
+        }
+        const grp = document.createElement("div");
+        grp.className = "tier-group";
+
+        const head = document.createElement("div");
+        head.className = "tier-group-head " + bucket.key;
+        head.textContent = bucket.label;
+        grp.appendChild(head);
+
+        const row = document.createElement("div");
+        row.className = "tier-group-tiles";
+
+        bucket.items.forEach(({ g, idx }) => {
+          const btn = document.createElement("button");
+          btn.className = "tile";
+          btn.dataset.gameIdx = String(idx);
+          btn.style.backgroundImage = "url('" + g.image + "')";
+          btn.style.setProperty("--tile-accent", g.accent);
+          btn.innerHTML =
+            '<span class="tile-tier-pill ' + (g.tierGroup === "tier-2" ? "t2" : "t1") + '">' + g.tierBadge + '</span>' +
+            '<div class="tile-label">' +
+              '<div>' +
+                '<div class="tile-title" style="font-family:' + g.tileFont + ';font-style:' + g.tileStyle + '">' + g.title + '</div>' +
+                '<div class="tile-sub">' + g.tileSub + '</div>' +
+              '</div>' +
+              '<span class="tile-dot' + (g.playable ? '' : ' soon') + '"></span>' +
+            '</div>';
+          btn.addEventListener("mouseenter", () => selectGame(idx));
+          btn.addEventListener("click", () => {
+            if (selected === idx && g.playable) {
+              window.location.href = g.href;
+            } else {
+              selectGame(idx);
+            }
+          });
+          row.appendChild(btn);
         });
-        dock.appendChild(btn);
+
+        grp.appendChild(row);
+        dock.appendChild(grp);
       });
 
       function updatePrompts() {
@@ -596,6 +708,8 @@ export function renderGamesHubHtml(): string {
         hPlay.classList.toggle("disabled", !g.playable);
         hPlayText.textContent = g.playable ? "LAUNCH GAME" : "COMING SOON";
       }
+
+      selectGame(0);
 
       function launchSelected() {
         const g = GAMES[selected];
