@@ -31,6 +31,8 @@ export function renderGamesHubHtml(): string {
       html,
       body {
         margin: 0;
+        position: fixed;
+        inset: 0;
         width: 100%;
         height: 100%;
         background: var(--bg);
@@ -44,8 +46,8 @@ export function renderGamesHubHtml(): string {
       /* Full-bleed cross-fading key art backdrops */
       .stage {
         position: relative;
-        width: 100vw;
-        height: 100dvh;
+        width: 100%;
+        height: 100%;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
@@ -54,13 +56,15 @@ export function renderGamesHubHtml(): string {
 
       .backdrop {
         position: absolute;
-        inset: -2%;
+        inset: 0;
         background-size: cover;
         background-position: center;
+        background-repeat: no-repeat;
         opacity: 0;
         transform: scale(1.04);
         transition: opacity 0.45s ease, transform 0.9s ease;
         z-index: 0;
+        will-change: opacity, transform;
       }
 
       .backdrop.active {
@@ -92,7 +96,6 @@ export function renderGamesHubHtml(): string {
       .launcher-brand {
         display: flex;
         align-items: center;
-        gap: 12px;
         font-family: "Fraunces", Georgia, serif;
         font-size: 1.25rem;
         font-weight: 700;
@@ -558,7 +561,12 @@ export function renderGamesHubHtml(): string {
 
         const tiles = dock.querySelectorAll(".tile");
         tiles.forEach((t, i) => t.classList.toggle("selected", i === selected));
-        tiles[selected].scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+        const activeTile = tiles[selected];
+        if (activeTile) {
+          const targetLeft =
+            activeTile.offsetLeft - (dock.clientWidth - activeTile.clientWidth) / 2;
+          dock.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
+        }
 
         hStatus.textContent = g.status;
         hStatus.classList.toggle("soon", !g.playable);
