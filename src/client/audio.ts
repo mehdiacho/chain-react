@@ -227,6 +227,69 @@ class SoundEngine {
     });
   }
 
+  playPlayerJoin(): void {
+    if (this.sfxVolume <= 0) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxMaster) return;
+    const now = ctx.currentTime;
+    [440, 587.33].forEach((freq, i) => {
+      const t = now + i * 0.07;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.15, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.connect(g);
+      g.connect(this.sfxMaster!);
+      osc.start(t);
+      osc.stop(t + 0.24);
+    });
+  }
+
+  playVoiceJoin(): void {
+    if (this.sfxVolume <= 0) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxMaster) return;
+    const now = ctx.currentTime;
+    [523.25, 659.25, 783.99].forEach((freq, i) => {
+      const t = now + i * 0.055;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.14, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      osc.connect(g);
+      g.connect(this.sfxMaster!);
+      osc.start(t);
+      osc.stop(t + 0.2);
+    });
+  }
+
+  playVoiceLeave(): void {
+    if (this.sfxVolume <= 0) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxMaster) return;
+    const now = ctx.currentTime;
+    [659.25, 440].forEach((freq, i) => {
+      const t = now + i * 0.075;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.13, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+      osc.connect(g);
+      g.connect(this.sfxMaster!);
+      osc.start(t);
+      osc.stop(t + 0.22);
+    });
+  }
+
   startMusic(): void {
     if (this.musicVolume <= 0 || this.musicTimer !== null) return;
     const ctx = this.ensureContext();

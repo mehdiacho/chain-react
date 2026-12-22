@@ -109,6 +109,9 @@ export function App() {
 
   const wsRef = useRef<WebSocket | null>(null);
   const voiceRef = useRef<VoiceManager | null>(null);
+  const prevPlayersRef = useRef<
+    Map<string, { connected: boolean; voiceJoined: boolean }> | null
+  >(null);
   const sessionIdRef = useRef<string>(getOrCreateSessionId());
   const localMoveCounterRef = useRef<number>(0);
   const stateRef = useRef<RoomState | null>(state);
@@ -137,6 +140,55 @@ export function App() {
       voiceRef.current = null;
     };
   }, [sendMessage]);
+
+  // Play presence chimes when players join the room or join/leave voice chat
+  useEffect(() => {
+    if (!state || sessionMode !== "online") {
+      prevPlayersRef.current = null;
+      return;
+    }
+
+    const prev = prevPlayersRef.current;
+    const nextMap = new Map<string, { connected: boolean; voiceJoined: boolean }>();
+    for (const p of state.players) {
+      nextMap.set(p.id, {
+        connected: p.connected,
+        voiceJoined: Boolean(p.voiceJoined),
+      });
+    }
+
+    if (prev) {
+      let anyPlayerJoined = false;
+      let anyVoiceJoined = false;
+      let anyVoiceLeft = false;
+
+      for (const p of state.players) {
+        const old = prev.get(p.id);
+        if (!old) {
+          if (p.connected && p.id !== myPlayerId) anyPlayerJoined = true;
+          if (p.voiceJoined) anyVoiceJoined = true;
+        } else {
+          if (!old.connected && p.connected && p.id !== myPlayerId) {
+            anyPlayerJoined = true;
+          }
+          if (!old.voiceJoined && p.voiceJoined) anyVoiceJoined = true;
+          if (old.voiceJoined && !p.voiceJoined) anyVoiceLeft = true;
+        }
+      }
+
+      for (const [oldId, oldInfo] of prev) {
+        if (!nextMap.has(oldId) && oldInfo.voiceJoined) {
+          anyVoiceLeft = true;
+        }
+      }
+
+      if (anyVoiceJoined) soundEngine.playVoiceJoin();
+      else if (anyVoiceLeft) soundEngine.playVoiceLeave();
+      else if (anyPlayerJoined) soundEngine.playPlayerJoin();
+    }
+
+    prevPlayersRef.current = nextMap;
+  }, [state, sessionMode, myPlayerId]);
 
   // Keep WebRTC peers in sync with players who have voiceJoined === true
   useEffect(() => {
